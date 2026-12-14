@@ -568,6 +568,64 @@ function updateBagCount() {
   if (cartCount) cartCount.textContent = String(total);
 }
 
+function addProductToCart(slug, size, fallback = {}) {
+  const product = PRODUCTS[slug];
+  if (!product) return false;
+
+  const availableSize = getSizeStock(slug, size);
+  if (availableSize <= 0) return false;
+
+  const cart = getCart();
+  cart.push({
+    name: product.name,
+    price: getFinalPrice(product),
+    size,
+    img: product.img || fallback.img || "",
+    qty: 1
+  });
+  saveCart(cart);
+
+  const inventory = adminCatalog.inventory[slug];
+  if (inventory) {
+    inventory.sizeStock = normalizeSizeStock(inventory.sizeStock, inventory.stock);
+    inventory.sizeStock[size] = Math.max(0, Number(inventory.sizeStock[size] || 0) - 1);
+    inventory.stock = PRODUCT_SIZES.reduce((sum, itemSize) => sum + inventory.sizeStock[itemSize], 0);
+    product.sizeStock = { ...inventory.sizeStock };
+    product.stock = inventory.stock;
+    saveSupabaseProduct(product, true).catch((error) => console.error(error));
+  }
+
+  saveAdminCatalog();
+  updateBagCount();
+  navigate("cart");
+  return true;
+}
+
+document.addEventListener("click", (event) => {
+  const addButton = event.target.closest("[data-add-bag], [data-custom-add]");
+  if (!addButton) return;
+
+  event.preventDefault();
+  event.stopImmediatePropagation();
+
+  const card = addButton.closest("[data-product-card]");
+  if (!card) return;
+
+  const name = card.dataset.name || "";
+  const slug = card.dataset.slug || SLUG_MAP[name];
+  if (!slug) return;
+
+  const activeSize = card.querySelector(".size-btn.bg-primary[data-size]")
+    || card.querySelector(".size-btn.bg-primary[data-custom-size]");
+  const size = card.dataset.selectedSize
+    || activeSize?.dataset.size
+    || activeSize?.dataset.customSize
+    || PRODUCT_SIZES.find((item) => getSizeStock(slug, item) > 0)
+    || "P";
+
+  addProductToCart(slug, size, { img: card.querySelector("img")?.src || "" });
+}, true);
+
 // Interacoes da vitrine: detalhes, tamanhos, favoritos, filtro e carrinho
 const SLUG_MAP = {
   "Conjunto Aurora Rosa": "conjunto-aurora",
@@ -582,6 +640,7 @@ document.querySelectorAll("[data-product-card]").forEach((card) => {
   const name = card.dataset.name;
   const slug = SLUG_MAP[name] || "conjunto-aurora";
   let selectedSize = PRODUCT_SIZES.find((size) => getSizeStock(slug, size) > 0) || "P";
+  card.dataset.selectedSize = selectedSize;
   card.dataset.audience = "Feminino";
   const image = card.querySelector("img");
 
@@ -604,6 +663,7 @@ document.querySelectorAll("[data-product-card]").forEach((card) => {
   card.querySelectorAll(".size-btn").forEach((button) => {
     button.addEventListener("click", () => {
       selectedSize = button.dataset.size;
+      card.dataset.selectedSize = selectedSize;
       card.querySelectorAll(".size-btn").forEach((item) => {
         item.className = "size-btn px-2.5 py-1 rounded-sm bg-surface-container-low text-on-surface-variant font-mono text-mono-sm hover:bg-pink-soft";
       });
@@ -620,31 +680,7 @@ document.querySelectorAll("[data-product-card]").forEach((card) => {
   });
 
   card.querySelector("[data-add-bag]")?.addEventListener("click", () => {
-    if (getSizeStock(slug, selectedSize) <= 0) return;
-    const cart = getCart();
-    const product = PRODUCTS[slug];
-    cart.push({
-      name: product?.name || name,
-      price: product ? getFinalPrice(product) : Number(card.dataset.price),
-      size: selectedSize,
-      img: image?.src || "",
-      qty: 1
-    });
-    saveCart(cart);
-    const inventory = adminCatalog.inventory[slug];
-    if (inventory) {
-      inventory.sizeStock = normalizeSizeStock(inventory.sizeStock, inventory.stock);
-      inventory.sizeStock[selectedSize] -= 1;
-      inventory.stock = PRODUCT_SIZES.reduce((sum, size) => sum + inventory.sizeStock[size], 0);
-      if (product) {
-        product.sizeStock = inventory.sizeStock;
-        product.stock = inventory.stock;
-        saveSupabaseProduct(product, true).catch((error) => console.error(error));
-      }
-    }
-    saveAdminCatalog();
-    updateBagCount();
-    navigate("cart");
+    addProductToCart(slug, selectedSize, { img: image?.src || "" });
   });
 });
 
@@ -998,9 +1034,13 @@ function applyCatalogToVitrine() {
   adminCatalog.custom.forEach((product) => {
     if (adminCatalog.inventory[product.slug]?.removed) return;
     const stock = getProductStock(product.slug);
+    const firstAvailableSize = PRODUCT_SIZES.find((size) =>
+      getSizeStock(product.slug, size) > 0
+    ) || "P";
     const card = document.createElement("article");
     card.className = "custom-product-card h-full bg-surface-container-lowest rounded-lg border border-outline-variant p-gutter-md flex flex-col justify-between gap-gutter-md transition-colors duration-surface-enter ease-surface-enter hover:border-gold-accent";
     card.dataset.productCard = "true";
+    card.dataset.slug = product.slug;
     card.dataset.category = product.category;
     card.dataset.name = product.name;
     card.dataset.price = String(getFinalPrice(product));
@@ -1009,6 +1049,12 @@ function applyCatalogToVitrine() {
       '<div class="flex flex-col gap-gutter-sm">' +
       '<div class="relative aspect-[3/4] rounded-md bg-pink-soft overflow-hidden"><img src="' + product.img + '" alt="' + product.name + '" class="w-full h-full object-cover"><span class="absolute top-3 left-3 px-gutter-sm py-1 rounded-full bg-pink-soft border border-gold-accent text-secondary font-label text-label-sm">Novo</span></div>' +
       '<header class="flex items-start justify-between gap-gutter-sm pt-gutter-xs"><div><h3 class="font-title text-title-md text-on-surface cursor-pointer">' + product.name + '</h3><p class="font-body text-body-md text-on-surface-variant">' + (product.subtitle || product.category) + '</p></div>' + getPriceMarkup(product) + '</header>' +
+      '<div class="flex items-center gap-gutter-xs" data-custom-size-group>' +
+      PRODUCT_SIZES.map((size) => {
+        const stock = getSizeStock(product.slug, size);
+        return '<button type="button" data-custom-size="' + size + '" class="size-btn px-2.5 py-1 rounded-sm ' + (size === firstAvailableSize ? "bg-primary text-on-primary" : "bg-surface-container-low text-on-surface-variant") + ' font-mono text-mono-sm"' + (stock <= 0 ? " disabled" : "") + ">" + size + "</button>";
+      }).join("") +
+      '</div>' +
       '<div class="font-body text-body-md text-on-surface-variant">Estoque: ' + stock + '</div></div>' +
       '<footer><button type="button" data-custom-add class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-2.5 rounded-full bg-primary text-on-primary font-label text-label-lg hover:bg-primary-container"' + (stock <= 0 ? " disabled" : "") + '><span class="material-symbols-outlined text-[18px]">shopping_bag</span><span>' + (stock <= 0 ? "Sem estoque" : "Adicionar à sacola") + '</span></button></footer>';
     grid.appendChild(card);
@@ -1018,21 +1064,20 @@ function applyCatalogToVitrine() {
       if (event.target.closest("[data-fav-btn]")) return;
       navigate("product", { slug: product.slug });
     });
+    let customSelectedSize = PRODUCT_SIZES.find((size) => getSizeStock(product.slug, size) > 0) || "P";
+    card.dataset.selectedSize = customSelectedSize;
+    card.querySelectorAll("[data-custom-size]").forEach((button) => {
+      button.addEventListener("click", () => {
+        customSelectedSize = button.dataset.customSize;
+        card.dataset.selectedSize = customSelectedSize;
+        card.querySelectorAll("[data-custom-size]").forEach((item) => {
+          item.className = "size-btn px-2.5 py-1 rounded-sm bg-surface-container-low text-on-surface-variant font-mono text-mono-sm";
+        });
+        button.className = "size-btn px-2.5 py-1 rounded-sm bg-primary text-on-primary font-mono text-mono-sm";
+      });
+    });
     card.querySelector("[data-custom-add]")?.addEventListener("click", () => {
-      if (getSizeStock(product.slug, "P") <= 0) return;
-      const cart = getCart();
-      cart.push({ name: product.name, price: getFinalPrice(product), size: "P", img: product.img, qty: 1 });
-      saveCart(cart);
-      const inventory = adminCatalog.inventory[product.slug];
-      inventory.sizeStock = normalizeSizeStock(inventory?.sizeStock, inventory?.stock);
-      inventory.sizeStock.P -= 1;
-      inventory.stock = PRODUCT_SIZES.reduce((sum, size) => sum + inventory.sizeStock[size], 0);
-      product.sizeStock = inventory.sizeStock;
-      product.stock = inventory.stock;
-      saveSupabaseProduct(product, true).catch((error) => console.error(error));
-      saveAdminCatalog();
-      updateBagCount();
-      navigate("cart");
+      addProductToCart(product.slug, customSelectedSize, { img: product.img });
     });
   });
 
