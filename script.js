@@ -582,7 +582,17 @@ document.querySelectorAll("[data-product-card]").forEach((card) => {
   [image, card.querySelector("h3")].forEach((element) => {
     if (!element) return;
     element.classList.add("cursor-pointer");
-    element.addEventListener("click", () => navigate("product", { slug }));
+    element.addEventListener("click", (event) => {
+      event.stopPropagation();
+      navigate("product", { slug });
+    });
+  });
+
+  const photoContainer = image?.closest(".relative");
+  photoContainer?.classList.add("cursor-pointer");
+  photoContainer?.addEventListener("click", (event) => {
+    if (event.target.closest("[data-fav-btn]")) return;
+    navigate("product", { slug });
   });
 
   card.querySelectorAll(".size-btn").forEach((button) => {
@@ -606,21 +616,25 @@ document.querySelectorAll("[data-product-card]").forEach((card) => {
   card.querySelector("[data-add-bag]")?.addEventListener("click", () => {
     if (getSizeStock(slug, selectedSize) <= 0) return;
     const cart = getCart();
+    const product = PRODUCTS[slug];
     cart.push({
-      name,
-      price: Number(card.dataset.price),
+      name: product?.name || name,
+      price: product ? getFinalPrice(product) : Number(card.dataset.price),
       size: selectedSize,
       img: image?.src || "",
       qty: 1
     });
     saveCart(cart);
     const inventory = adminCatalog.inventory[slug];
-    inventory.sizeStock[selectedSize] -= 1;
-    inventory.stock = PRODUCT_SIZES.reduce((sum, size) => sum + inventory.sizeStock[size], 0);
-    const product = PRODUCTS[slug];
-    product.sizeStock = inventory.sizeStock;
-    product.stock = inventory.stock;
-    saveSupabaseProduct(product, true).catch((error) => console.error(error));
+    if (inventory) {
+      inventory.sizeStock[selectedSize] -= 1;
+      inventory.stock = PRODUCT_SIZES.reduce((sum, size) => sum + inventory.sizeStock[size], 0);
+      if (product) {
+        product.sizeStock = inventory.sizeStock;
+        product.stock = inventory.stock;
+        saveSupabaseProduct(product, true).catch((error) => console.error(error));
+      }
+    }
     saveAdminCatalog();
     updateBagCount();
     navigate("cart");
@@ -722,7 +736,6 @@ document.querySelectorAll('[href*="#catalogo"]').forEach((link) => {
 function renderCart() {
   const list = document.getElementById("cart-list");
   const subtotalElement = document.getElementById("summary-subtotal");
-  const shippingElement = document.getElementById("summary-shipping");
   const totalElement = document.getElementById("summary-total");
   if (!list) return;
 
@@ -737,7 +750,6 @@ function renderCart() {
       '<p class="font-body text-body-md text-on-surface-variant">Explore o catálogo da LD Fitness &amp; Cheirosa para adicionar suas peças favoritas.</p>' +
       '<button type="button" data-empty-shop class="px-gutter-lg py-2.5 rounded-full bg-primary text-on-primary font-label text-label-lg">Ver roupas de academia</button></div>';
     subtotalElement.textContent = "R$ 0,00";
-    shippingElement.textContent = "—";
     totalElement.textContent = "R$ 0,00";
     list.querySelector("[data-empty-shop]").addEventListener("click", () => navigate("home"));
     return;
@@ -761,10 +773,8 @@ function renderCart() {
     );
   }).join("");
 
-  const shipping = subtotal >= 299 ? 0 : 19.90;
   subtotalElement.textContent = formatBRL(subtotal);
-  shippingElement.textContent = shipping === 0 ? "Grátis" : formatBRL(shipping);
-  totalElement.textContent = formatBRL(subtotal + shipping);
+  totalElement.textContent = formatBRL(subtotal);
 
   list.querySelectorAll("[data-inc]").forEach((button) => {
     button.addEventListener("click", () => {
@@ -820,13 +830,12 @@ document.getElementById("checkout-whatsapp")?.addEventListener("click", () => {
   });
 
   const subtotal = cart.reduce((sum, item) => sum + item.price * (item.qty || 1), 0);
-  const shipping = subtotal >= 299 ? 0 : 19.90;
   const message =
     "Olá! Gostaria de fazer o pedido pelo site da LD Fitness & Cheirosa:\n\n" +
     lines.join("\n") +
     "\n\nSubtotal: " + formatBRL(subtotal) +
-    "\nFrete: " + (shipping === 0 ? "Grátis" : formatBRL(shipping)) +
-    "\nTotal: " + formatBRL(subtotal + shipping) +
+    "\nFrete: A combinar" +
+    "\nTotal dos produtos: " + formatBRL(subtotal) +
     "\n\nDados da entrega:" +
     "\nNome: " + customerName +
     "\nWhatsApp: " + customerPhone +
@@ -997,6 +1006,10 @@ function applyCatalogToVitrine() {
     grid.appendChild(card);
 
     card.querySelector("h3")?.addEventListener("click", () => navigate("product", { slug: product.slug }));
+    card.querySelector("img")?.closest(".relative")?.addEventListener("click", (event) => {
+      if (event.target.closest("[data-fav-btn]")) return;
+      navigate("product", { slug: product.slug });
+    });
     card.querySelector("[data-custom-add]")?.addEventListener("click", () => {
       if (getSizeStock(product.slug, "P") <= 0) return;
       const cart = getCart();
