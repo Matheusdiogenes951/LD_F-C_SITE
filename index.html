@@ -42,15 +42,15 @@
 </head>
 <body class="bg-surface text-on-surface font-body antialiased">
   <div class="min-h-[1024px] flex flex-col">
-    <div class="bg-gold-soft border-b border-outline-variant py-gutter-xs px-gutter-md text-center">
-      <p class="font-label text-label-sm text-secondary">Enviamos para todo o Brasil • Atendimento exclusivo via Instagram @ld_fitness_cheirosa</p>
+    <div class="bg-primary border-b border-gold-accent py-gutter-xs px-gutter-md text-center">
+      <p class="font-label text-label-sm text-on-primary">Enviamos para todo o Brasil • Atendimento exclusivo via Instagram @ld_fitness_cheirosa</p>
     </div>
 
-    <header class="sticky top-0 z-30 bg-surface-container-lowest border-b border-outline-variant">
+    <header class="sticky top-0 z-30 bg-surface-container-lowest border-b border-gold-accent">
       <div class="max-w-7xl mx-auto px-gutter-md md:px-page-margin py-gutter-md flex items-center justify-between gap-gutter-md">
         <button type="button" data-route="home" class="flex items-center gap-gutter-sm group text-left" aria-label="Ir para a vitrine">
-          <span class="w-9 h-9 rounded-full bg-pink-soft border border-gold-accent flex items-center justify-center text-primary"><span class="material-symbols-outlined text-[20px]">diamond</span></span>
-          <span class="flex flex-col"><span class="font-headline text-title-lg text-on-surface leading-tight">LD Fitness</span><span class="font-label text-label-sm text-secondary uppercase tracking-widest">&amp; Cheirosa</span></span>
+          <img src="assets/ld-fitness-cheirosa-logo.jpg" alt="LD Fitness &amp; Cheirosa" class="w-12 h-12 rounded-full object-cover border-2 border-gold-accent bg-surface-container-lowest">
+          <span class="hidden sm:flex flex-col"><span class="font-headline text-title-lg text-on-surface leading-tight">LD Fitness</span><span class="font-label text-label-sm text-secondary uppercase tracking-widest">&amp; Cheirosa</span></span>
         </button>
         <nav aria-label="Navegação principal" class="hidden md:flex items-center gap-gutter-xl">
           <button type="button" data-route="home" class="font-label text-label-lg text-on-surface hover:text-primary">Início</button>
@@ -67,7 +67,7 @@
 
     <main class="flex-1">
       <section id="page-home" data-page="home" class="min-h-screen"><!-- Seção Hero Editorial -->
-      <section id="inicio" class="bg-surface-container-lowest border-b border-outline-variant">
+      <section id="inicio" class="bg-gradient-to-br from-pink-blush via-pink-soft to-gold-soft border-b border-gold-accent">
         <div class="max-w-7xl mx-auto px-gutter-md md:px-page-margin py-gutter-xl md:py-section grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-center">
           <div class="lg:col-span-6 flex flex-col items-start gap-gutter-lg">
             <span data-component-id="chip-with-icon" data-component-type="chip" data-component-variant="with-icon" class="inline-flex items-center gap-gutter-xs px-gutter-md py-1.5 rounded-full bg-gold-soft border border-gold-accent text-secondary font-label text-label-sm">
@@ -76,11 +76,11 @@
             </span>
 
             <h1 data-component-id="typography-display" data-component-type="typography" data-component-variant="display" data-design-text-token="display-lg" class="font-display text-display-lg-mobile md:text-display-lg text-on-surface text-balance">
-              Moda fitness feita para você treinar e brilhar.
+              Treine com leveza, presença e brilho próprio.
             </h1>
 
-            <p data-component-id="typography-body" data-component-type="typography" data-component-variant="body" data-design-text-token="body-lg" class="font-body text-body-lg text-on-surface-variant max-w-prose text-pretty">
-              Peças de academia com alta compressão, zero transparência e acabamentos delicados em branco, rosa e dourado. Conforto e elegância que acompanham cada movimento.
+            <p data-component-id="typography-body" data-component-type="typography" data-component-variant="body" data-design-text-token="body-lg" class="font-body text-body-lg text-on-surface max-w-prose text-pretty">
+              Roupas de academia pensadas para valorizar sua silhueta com poliamida de alta compressão, zero transparência e acabamentos delicados em branco, rosa e dourado.
             </p>
 
             <div class="flex flex-wrap items-center gap-gutter-md pt-gutter-xs">
@@ -93,16 +93,16 @@
               </a>
             </div>
 
-            <div class="grid grid-cols-3 gap-gutter-lg pt-gutter-md border-t border-outline-variant w-full max-w-md">
-              <div>
+            <div class="grid grid-cols-3 gap-gutter-md pt-gutter-sm w-full max-w-md">
+              <div class="bg-surface-container-lowest rounded-md border border-gold-accent p-gutter-md">
                 <p class="font-headline text-headline-md text-primary tabular-nums" data-design-text-token="headline-md">0%</p>
                 <p class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">Transparência</p>
               </div>
-              <div>
+              <div class="bg-surface-container-lowest rounded-md border border-gold-accent p-gutter-md">
                 <p class="font-headline text-headline-md text-primary" data-design-text-token="headline-md">UV50+</p>
                 <p class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">Proteção solar</p>
               </div>
-              <div>
+              <div class="bg-surface-container-lowest rounded-md border border-gold-accent p-gutter-md">
                 <p class="font-headline text-headline-md text-primary" data-design-text-token="headline-md">P–GG</p>
                 <p class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">Modelagem real</p>
               </div>
@@ -110,16 +110,25 @@
           </div>
 
           <div class="lg:col-span-6">
-            <div class="relative rounded-xl overflow-hidden border border-gold-accent bg-pink-soft">
-              <img src="https://lh3.googleusercontent.com/aida/ALJJyrA4sTeK9orcsStdKtRk6cFB3yKwi3ra3gPCW6ncPoM5l9j9uolFxLoIBefpo8l6t4NMYDM00Wzrqyu7cSaL_zlLNnCn80fKVJUztmPC5VJBzYDiEMeMesPJNxDd8SW9rDkRW56AuMjKXTl-S_a1FJsL8SWLRMS_wclJS_fkG9m_CJU1Z_LihrTMRV6HzniVPqL03e7kcVaIjqMKz0VauT2sYSDDEuzjkios0hLdehZabgZqnpZeNQ" alt="Modelo vestindo conjunto fitness rosa com detalhes dourados da LD Fitness &amp; Cheirosa" class="w-full aspect-[16/10] lg:aspect-[4/3] object-cover">
+            <div class="relative rounded-xl overflow-hidden border-2 border-gold-accent bg-surface-container-lowest p-2">
+              <div class="rounded-lg overflow-hidden">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrA4sTeK9orcsStdKtRk6cFB3yKwi3ra3gPCW6ncPoM5l9j9uolFxLoIBefpo8l6t4NMYDM00Wzrqyu7cSaL_zlLNnCn80fKVJUztmPC5VJBzYDiEMeMesPJNxDd8SW9rDkRW56AuMjKXTl-S_a1FJsL8SWLRMS_wclJS_fkG9m_CJU1Z_LihrTMRV6HzniVPqL03e7kcVaIjqMKz0VauT2sYSDDEuzjkios0hLdehZabgZqnpZeNQ" alt="Modelo vestindo conjunto fitness rosa com detalhes dourados da LD Fitness &amp; Cheirosa" class="w-full aspect-[16/10] lg:aspect-[4/3] object-cover">
+              </div>
+              <button type="button" data-route="product" class="absolute bottom-5 left-5 right-5 sm:right-auto sm:min-w-72 bg-surface-container-lowest rounded-lg border border-gold-accent p-gutter-md flex items-center justify-between gap-gutter-md text-left hover:bg-pink-soft transition-colors duration-state-change ease-state-change">
+                <div>
+                  <span class="font-label text-label-sm text-secondary uppercase tracking-wider">Look da Capa</span>
+                  <p class="font-title text-title-md text-on-surface">Conjunto Aurora Rosa</p>
+                </div>
+                <span class="font-mono text-mono-sm text-primary tabular-nums">R$ 219,90</span>
+              </button>
             </div>
           </div>
         </div>
       </section>
 
       <!-- Categorias em Destaque -->
-      <section id="categorias" class="max-w-7xl mx-auto px-gutter-md md:px-page-margin py-gutter-xl">
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-md items-stretch">
+      <section id="categorias" class="bg-surface-container-low border-b border-outline-variant">
+        <div class="max-w-7xl mx-auto px-gutter-md md:px-page-margin py-gutter-xl grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-md items-stretch">
           <button type="button" data-category-jump="Conjuntos" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="text-left h-full bg-surface-container-lowest rounded-lg border border-outline-variant p-gutter-lg flex flex-col justify-between gap-gutter-sm transition-colors duration-state-change ease-state-change hover:border-gold-accent hover:bg-surface-container-low">
             <div class="flex items-center justify-between">
               <span class="material-symbols-outlined text-primary text-[24px]" aria-hidden="true">checkroom</span>
@@ -826,7 +835,7 @@
 
     <footer class="bg-surface-container-lowest border-t border-outline-variant mt-gutter-xl">
       <div class="max-w-7xl mx-auto px-gutter-md md:px-page-margin py-gutter-xl flex flex-col md:flex-row items-start md:items-center justify-between gap-gutter-lg">
-        <div><p class="font-headline text-title-lg text-on-surface">LD Fitness &amp; Cheirosa</p><p class="font-body text-body-md text-on-surface-variant mt-gutter-xs">Moda fitness feminina em branco, rosa e dourado • @ld_fitness_cheirosa</p></div>
+      <div class="flex items-center gap-gutter-md"><img src="assets/ld-fitness-cheirosa-logo.jpg" alt="LD Fitness &amp; Cheirosa" class="w-14 h-14 rounded-full object-cover border-2 border-gold-accent bg-surface-container-lowest"><div><p class="font-headline text-title-lg text-on-surface">LD Fitness &amp; Cheirosa</p><p class="font-body text-body-md text-on-surface-variant mt-gutter-xs">Moda fitness feminina em branco, rosa e dourado • @ld_fitness_cheirosa</p></div></div>
         <div class="flex flex-wrap items-center gap-gutter-lg">
           <button type="button" data-route="home" class="font-label text-label-sm text-on-surface-variant hover:text-primary">Início</button>
           <button type="button" data-scroll="catalogo" class="font-label text-label-sm text-on-surface-variant hover:text-primary">Catálogo</button>
