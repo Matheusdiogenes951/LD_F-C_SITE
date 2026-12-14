@@ -20,9 +20,47 @@ const pages = {
 let authReturnRoute = "home";
 let authReturnSlug = "conjunto-aurora";
 
-function navigate(route, options = {}) {
-  if (route === "admin" && sessionStorage.getItem("ld_is_admin") !== "true") {
+let adminAccessVerified = false;
+let adminAccessPromise = null;
+
+async function verifyAdminAccess() {
+  if (adminAccessVerified) return true;
+  if (adminAccessPromise) return adminAccessPromise;
+
+  adminAccessPromise = (async () => {
+    const { data: userData, error: userError } =
+      await supabaseClient.auth.getUser();
+
+    if (userError || !userData?.user) {
+      return false;
+    }
+
+    const { data, error } = await supabaseClient
+      .from("app_admins")
+      .select("user_id")
+      .eq("user_id", userData.user.id)
+      .maybeSingle();
+
+    if (error) {
+      console.error("Erro ao verificar administrador:", error.message);
+      return false;
+    }
+
+    adminAccessVerified = Boolean(data);
+    return adminAccessVerified;
+  })();
+
+  try {
+    return await adminAccessPromise;
+  } finally {
+    adminAccessPromise = null;
+  }
+}
+
+async function navigate(route, options = {}) {
+  if (route === "admin" && !(await verifyAdminAccess())) {
     route = "auth";
+    history.replaceState(null, "", "#auth");
   }
 
   if (route === "auth") {
@@ -72,11 +110,18 @@ function navigate(route, options = {}) {
   window.scrollTo({ top: 0, behavior: "instant" });
 }
 
-function routeFromHash() {
+async function routeFromHash() {
   const hash = decodeURIComponent(location.hash.replace(/^#/, ""));
 
   if (hash.startsWith("produto/")) {
     navigate("product", { slug: hash.split("/")[1] });
+  } else if (hash === "admin") {
+    if (await verifyAdminAccess()) {
+      navigate("admin");
+    } else {
+      navigate("auth");
+      history.replaceState(null, "", "#auth");
+    }
   } else if (pages[hash]) {
     navigate(hash);
   } else {
@@ -875,7 +920,7 @@ document.getElementById("auth-form")?.addEventListener("submit", async (event) =
     .maybeSingle();
 
   if (admin) {
-    sessionStorage.setItem("ld_is_admin", "true");
+    adminAccessVerified = true;
     feedback.textContent = "Acesso administrativo confirmado!";
     feedback.hidden = false;
     setTimeout(() => navigate("admin"), 600);
@@ -1255,7 +1300,8 @@ document.getElementById("success-modal")?.addEventListener("click", (event) => {
 
 document.getElementById("admin-logout")?.addEventListener("click", async () => {
   await supabaseClient.auth.signOut();
-  sessionStorage.removeItem("ld_is_admin");
+  adminAccessVerified = false;
+  adminAccessPromise = null;
   navigate("home");
 });
 
@@ -1322,3 +1368,11 @@ renderAdmin();
 routeFromHash();
 loadSupabaseProducts();
 loadHomeLookConfig();
+
+supabaseClient.auth.onAuthStateChange((_event, session) => {
+  adminAccessVerified = false;
+  adminAccessPromise = null;
+  if (!session) {
+    sessionStorage.removeItem("ld_is_admin");
+  }
+});
