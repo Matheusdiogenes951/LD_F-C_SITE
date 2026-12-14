@@ -1,3 +1,7 @@
+const SUPABASE_URL = "https://tuyybzyeuwterpdxlieq.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_lkpdaeB0f_ndbhb_xye6Eg_EZBnQj6K";
+const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+
 // Navegacao entre as telas da loja
 const pages = {
   home: document.getElementById("page-home"),
@@ -196,6 +200,80 @@ function saveAdminCatalog() {
   });
   applyCatalogToVitrine();
   renderAdmin();
+}
+
+async function loadSupabaseProducts() {
+  const { data, error } = await supabaseClient
+    .from("products")
+    .select("*")
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    console.error("Erro ao carregar produtos:", error.message);
+    return;
+  }
+
+  if (!data || data.length === 0) return;
+
+  const staticSlugs = new Set([
+    "conjunto-aurora", "macaquinho-perola", "conjunto-champagne",
+    "legging-essencial", "top-halter", "conjunto-velvet"
+  ]);
+  adminCatalog = { inventory: {}, overrides: {}, custom: [], deleted: [] };
+
+  for (const slug of Object.keys(PRODUCTS)) {
+    if (!data.some((row) => row.slug === slug)) {
+      delete PRODUCTS[slug];
+    }
+  }
+
+  data.forEach((row) => {
+    if (!row.active) return;
+    const product = {
+      slug: row.slug,
+      name: row.name,
+      category: row.category,
+      audience: row.audience || "Feminino",
+      subtitle: row.subtitle || row.description || row.category,
+      price: Number(row.price),
+      badge: row.badge || "Novo",
+      img: row.image_url || "https://placehold.co/600x800/FFECEF/A12056?text=LD+Fitness",
+      desc: row.description || ""
+    };
+
+    const isDefault = staticSlugs.has(row.slug);
+    if (isDefault) {
+      Object.assign(PRODUCTS, { [row.slug]: product });
+    } else {
+      adminCatalog.custom.push(product);
+      PRODUCTS[row.slug] = product;
+    }
+    adminCatalog.inventory[row.slug] = { stock: Number(row.stock || 0), removed: false };
+  });
+
+  applyCatalogToVitrine();
+  renderAdmin();
+}
+
+async function saveSupabaseProduct(product, active = true) {
+  const payload = {
+    slug: product.slug,
+    name: product.name,
+    category: product.category,
+    audience: product.audience || "Feminino",
+    subtitle: product.subtitle || "",
+    description: product.desc || "",
+    price: product.price,
+    stock: Number(product.stock || 0),
+    image_url: product.img,
+    active
+  };
+
+  const { error } = await supabaseClient
+    .from("products")
+    .upsert(payload, { onConflict: "slug" });
+
+  if (error) throw error;
 }
 
 function getProductStock(slug) {
@@ -495,6 +573,19 @@ document.getElementById("checkout-whatsapp")?.addEventListener("click", () => {
     return;
   }
 
+  const checkoutForm = document.getElementById("checkout-form");
+  if (!checkoutForm.reportValidity()) return;
+
+  const customerName = document.getElementById("checkout-name").value.trim();
+  const customerPhone = document.getElementById("checkout-phone").value.trim();
+  const cep = document.getElementById("checkout-cep").value.trim();
+  const address = document.getElementById("checkout-address").value.trim();
+  const number = document.getElementById("checkout-number").value.trim();
+  const complement = document.getElementById("checkout-complement").value.trim();
+  const neighborhood = document.getElementById("checkout-neighborhood").value.trim();
+  const city = document.getElementById("checkout-city").value.trim();
+  const state = document.getElementById("checkout-state").value.trim().toUpperCase();
+
   const lines = cart.map((item) => {
     const quantity = item.qty || 1;
     return "- " + item.name + " | Tamanho: " + item.size + " | Quantidade: " + quantity + " | " + formatBRL(item.price * quantity);
@@ -507,7 +598,15 @@ document.getElementById("checkout-whatsapp")?.addEventListener("click", () => {
     lines.join("\n") +
     "\n\nSubtotal: " + formatBRL(subtotal) +
     "\nFrete: " + (shipping === 0 ? "Grátis" : formatBRL(shipping)) +
-    "\nTotal: " + formatBRL(subtotal + shipping);
+    "\nTotal: " + formatBRL(subtotal + shipping) +
+    "\n\nDados da entrega:" +
+    "\nNome: " + customerName +
+    "\nWhatsApp: " + customerPhone +
+    "\nEndereço: " + address + ", " + number +
+    (complement ? " - " + complement : "") +
+    "\nBairro: " + neighborhood +
+    "\nCidade/UF: " + city + "/" + state +
+    "\nCEP: " + cep;
 
   window.open("https://wa.me/5585996706483?text=" + encodeURIComponent(message), "_blank", "noopener,noreferrer");
 });
@@ -533,7 +632,7 @@ function setAuthMode(mode) {
     : "py-2 rounded-full text-on-surface-variant font-label text-label-sm transition-colors duration-state-change ease-state-change hover:text-primary";
   document.getElementById("auth-title").textContent = isRegister ? "Crie sua conta" : "Bem-vinda de volta";
   document.getElementById("auth-subtitle").textContent = isRegister
-    ? "Cadastre-se com e-mail ou Google para salvar seus looks favoritos."
+    ? "Cadastre-se com e-mail para salvar seus looks favoritos."
     : "Acesse sua conta para acompanhar pedidos e favoritos.";
   document.getElementById("auth-submit-label").textContent = isRegister ? "Criar minha conta" : "Entrar na conta";
   document.getElementById("auth-feedback").hidden = true;
@@ -557,23 +656,48 @@ function confirmAuth(message) {
   setTimeout(closeAuthModal, 900);
 }
 
-document.getElementById("google-auth-btn")?.addEventListener("click", () => {
-  confirmAuth("Conectando com sua conta Google...");
-});
-
-document.getElementById("auth-form")?.addEventListener("submit", (event) => {
+document.getElementById("auth-form")?.addEventListener("submit", async (event) => {
   event.preventDefault();
   const email = document.getElementById("auth-email").value.trim().toLowerCase();
   const password = document.getElementById("auth-password").value;
+  const name = document.getElementById("auth-name").value.trim();
+  const isRegister = !document.getElementById("name-field").hidden;
+  const feedback = document.getElementById("auth-feedback");
 
-  if (email === "adm@gmail.com" && password === "admin") {
-    const feedback = document.getElementById("auth-feedback");
+  const result = isRegister
+    ? await supabaseClient.auth.signUp({
+        email,
+        password,
+        options: { data: { name } }
+      })
+    : await supabaseClient.auth.signInWithPassword({ email, password });
+
+  if (result.error) {
+    feedback.textContent = result.error.message;
+    feedback.hidden = false;
+    return;
+  }
+
+  if (isRegister) {
+    feedback.textContent = "Conta criada. Confirme o e-mail, se solicitado.";
+    feedback.hidden = false;
+    return;
+  }
+
+  const user = result.data.user;
+  const { data: admin } = await supabaseClient
+    .from("app_admins")
+    .select("user_id")
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (admin) {
+    sessionStorage.setItem("ld_is_admin", "true");
     feedback.textContent = "Acesso administrativo confirmado!";
     feedback.hidden = false;
-    sessionStorage.setItem("ld_is_admin", "true");
     setTimeout(() => navigate("admin"), 600);
   } else {
-    confirmAuth("Acesso confirmado!");
+    confirmAuth("Login realizado!");
   }
 });
 
@@ -713,20 +837,28 @@ document.getElementById("admin-add-form")?.addEventListener("submit", (event) =>
     audience,
     subtitle: description || "Produto exclusivo da LD Fitness & Cheirosa",
     price,
+    stock,
     badge: "Novo",
     img,
     desc: description || "Produto selecionado pela administração da loja."
   };
 
-  adminCatalog.custom.push(product);
-  adminCatalog.inventory[slug] = { stock, removed: false };
-  saveAdminCatalog();
-
-  event.target.reset();
-  selectedPhotoData = "";
-  document.getElementById("admin-photo-preview").classList.add("hidden");
-  showSuccessModal(name + " foi publicado na vitrine e já está disponível para os clientes.");
-  renderAdmin();
+  saveSupabaseProduct(product)
+    .then(async () => {
+      adminCatalog.custom.push(product);
+      adminCatalog.inventory[slug] = { stock, removed: false };
+      PRODUCTS[slug] = product;
+      saveAdminCatalog();
+      event.target.reset();
+      selectedPhotoData = "";
+      document.getElementById("admin-photo-preview").classList.add("hidden");
+      showSuccessModal(name + " foi publicado na vitrine e já está disponível para os clientes.");
+      await loadSupabaseProducts();
+    })
+    .catch((error) => {
+      console.error(error);
+      showSuccessModal("Não foi possível publicar: " + error.message);
+    });
 });
 
 function renderAdmin() {
@@ -769,7 +901,7 @@ function renderAdmin() {
   document.getElementById("admin-custom-count").textContent = String(adminCatalog.custom.length);
 
   inventory.querySelectorAll("[data-admin-save]").forEach((button) => {
-    button.addEventListener("click", () => {
+    button.addEventListener("click", async () => {
       const card = button.closest("[data-admin-slug]");
       const slug = card.dataset.adminSlug;
       const name = card.querySelector("[data-edit-name]").value.trim();
@@ -787,8 +919,28 @@ function renderAdmin() {
       } else {
         adminCatalog.overrides[slug] = { ...(adminCatalog.overrides[slug] || {}), name, price, img, audience };
       }
-      saveAdminCatalog();
-      applyCatalogToVitrine();
+      const product = adminCatalog.custom.find((item) => item.slug === slug) || {
+        slug,
+        name,
+        category: PRODUCTS[slug]?.category || "Conjuntos",
+        audience,
+        subtitle: PRODUCTS[slug]?.subtitle || "",
+        desc: PRODUCTS[slug]?.desc || "",
+        price,
+        stock,
+        img
+      };
+      product.stock = stock;
+
+      try {
+        await saveSupabaseProduct(product, true);
+        saveAdminCatalog();
+        applyCatalogToVitrine();
+        showSuccessModal("Alterações de " + name + " salvas no Supabase.");
+      } catch (error) {
+        console.error(error);
+        showSuccessModal("Não foi possível salvar: " + error.message);
+      }
     });
   });
 
@@ -800,7 +952,7 @@ function renderAdmin() {
       showConfirmModal(
         "Remover " + (product?.name || "produto") + "?",
         "Esta ação removerá o produto definitivamente da vitrine.",
-        () => {
+        async () => {
           const customIndex = adminCatalog.custom.findIndex((item) => item.slug === slug);
           if (customIndex >= 0) {
             adminCatalog.custom.splice(customIndex, 1);
@@ -811,7 +963,25 @@ function renderAdmin() {
             delete PRODUCTS[slug];
             delete adminCatalog.inventory[slug];
           }
-          saveAdminCatalog();
+          try {
+            await saveSupabaseProduct({
+              slug,
+              name: product?.name || "Produto",
+              category: product?.category || "Conjuntos",
+              audience: product?.audience || "Feminino",
+              subtitle: product?.subtitle || "",
+              desc: product?.desc || "",
+              price: product?.price || 0,
+              stock: 0,
+              img: product?.img || ""
+            }, false);
+            saveAdminCatalog();
+            await loadSupabaseProducts();
+            showSuccessModal("Produto removido da vitrine.");
+          } catch (error) {
+            console.error(error);
+            showSuccessModal("Não foi possível remover: " + error.message);
+          }
         }
       );
     });
@@ -855,7 +1025,8 @@ document.getElementById("success-modal")?.addEventListener("click", (event) => {
   if (event.target === event.currentTarget) closeSuccessModal();
 });
 
-document.getElementById("admin-logout")?.addEventListener("click", () => {
+document.getElementById("admin-logout")?.addEventListener("click", async () => {
+  await supabaseClient.auth.signOut();
   sessionStorage.removeItem("ld_is_admin");
   navigate("home");
 });
@@ -884,3 +1055,4 @@ updateBagCount();
 applyCatalogToVitrine();
 renderAdmin();
 routeFromHash();
+loadSupabaseProducts();

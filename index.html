@@ -38,6 +38,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,600&amp;family=Raleway:wght@400;600&amp;family=Red+Hat+Mono:wght@500&amp;display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body class="bg-surface text-on-surface font-body antialiased">
   <div class="min-h-[1024px] flex flex-col">
@@ -480,7 +481,7 @@
       </section></section>
       <section id="page-product" data-page="product" hidden><!-- Navegação de Retorno -->
       <div class="mb-gutter-lg">
-        <a href="../vitrine-ld-fitness/VitrineLDFitness.html#catalogo" class="inline-flex items-center gap-gutter-xs font-label text-label-lg text-on-surface-variant hover:text-primary transition-colors duration-state-change ease-state-change">
+        <a href="#catalogo" data-scroll="catalogo" class="inline-flex items-center gap-gutter-xs font-label text-label-lg text-on-surface-variant hover:text-primary transition-colors duration-state-change ease-state-change">
           <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_back</span>
           <span data-design-text-token="label-lg">Voltar ao catálogo</span>
         </a>
@@ -579,7 +580,7 @@
             Meu Carrinho
           </h1>
         </div>
-        <a href="../vitrine-ld-fitness/VitrineLDFitness.html#catalogo" class="inline-flex items-center gap-gutter-xs font-label text-label-lg text-primary hover:text-primary-container">
+        <a href="#catalogo" data-scroll="catalogo" class="inline-flex items-center gap-gutter-xs font-label text-label-lg text-primary hover:text-primary-container">
           <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_back</span>
           <span data-design-text-token="label-lg">Continuar comprando</span>
         </a>
@@ -612,6 +613,40 @@
               <span id="summary-total" class="font-headline text-headline-md text-primary tabular-nums" data-design-text-token="headline-md">R$ 469,80</span>
             </div>
           </div>
+
+          <form id="checkout-form" class="flex flex-col gap-gutter-sm">
+            <label class="admin-field">Nome do cliente
+              <input id="checkout-name" type="text" required autocomplete="name" placeholder="Nome completo">
+            </label>
+            <label class="admin-field">Telefone / WhatsApp
+              <input id="checkout-phone" type="tel" required autocomplete="tel" placeholder="(85) 99999-9999">
+            </label>
+            <label class="admin-field">CEP
+              <input id="checkout-cep" type="text" required inputmode="numeric" autocomplete="postal-code" placeholder="00000-000">
+            </label>
+            <label class="admin-field">Endereço
+              <input id="checkout-address" type="text" required autocomplete="street-address" placeholder="Rua, avenida ou travessa">
+            </label>
+            <div class="grid grid-cols-2 gap-gutter-sm">
+              <label class="admin-field">Número
+                <input id="checkout-number" type="text" required placeholder="Número">
+              </label>
+              <label class="admin-field">Complemento
+                <input id="checkout-complement" type="text" autocomplete="address-line2" placeholder="Apto, bloco">
+              </label>
+            </div>
+            <label class="admin-field">Bairro
+              <input id="checkout-neighborhood" type="text" required autocomplete="address-level3" placeholder="Bairro">
+            </label>
+            <div class="grid grid-cols-3 gap-gutter-sm">
+              <label class="admin-field col-span-2">Cidade
+                <input id="checkout-city" type="text" required autocomplete="address-level2" placeholder="Cidade">
+              </label>
+              <label class="admin-field">UF
+                <input id="checkout-state" type="text" required maxlength="2" autocomplete="address-level1" placeholder="CE">
+              </label>
+            </div>
+          </form>
 
           <button id="checkout-whatsapp" type="button" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-3 rounded-full bg-primary text-on-primary font-label text-label-lg transition-colors duration-state-change ease-state-change hover:bg-primary-container">
             <span class="material-symbols-outlined text-[18px]" aria-hidden="true">send</span>
@@ -650,24 +685,6 @@
           <button id="tab-register" type="button" role="tab" aria-selected="false" class="py-2 rounded-full text-on-surface-variant font-label text-label-sm transition-colors duration-state-change ease-state-change hover:text-primary">
             <span data-design-text-token="label-sm">Criar conta</span>
           </button>
-        </div>
-
-        <!-- Botão Continuar com Google -->
-        <button id="google-auth-btn" type="button" class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-3 rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface font-label text-label-lg transition-colors duration-state-change ease-state-change hover:border-gold-accent hover:bg-surface-container-low">
-          <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
-            <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"></path>
-            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"></path>
-            <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"></path>
-            <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"></path>
-          </svg>
-          <span data-design-text-token="label-lg">Continuar com Google</span>
-        </button>
-
-        <!-- Divisor -->
-        <div class="flex items-center gap-gutter-sm">
-          <div class="h-px flex-1 bg-outline-variant"></div>
-          <span class="font-label text-label-sm text-on-surface-variant" data-design-text-token="label-sm">ou use seu e-mail</span>
-          <div class="h-px flex-1 bg-outline-variant"></div>
         </div>
 
         <!-- Formulário com E-mail e Senha -->
