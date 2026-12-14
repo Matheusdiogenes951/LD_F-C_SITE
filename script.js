@@ -1,6 +1,7 @@
 const SUPABASE_URL = "https://tuyybzyeuwterpdxlieq.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_lkpdaeB0f_ndbhb_xye6Eg_EZBnQj6K";
 const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+const PRODUCT_SIZES = ["P", "M", "G", "GG"];
 
 // Navegacao entre as telas da loja
 const pages = {
@@ -236,7 +237,8 @@ async function loadSupabaseProducts() {
       price: Number(row.price),
       badge: row.badge || "Novo",
       img: row.image_url || "https://placehold.co/600x800/FFECEF/A12056?text=LD+Fitness",
-      desc: row.description || ""
+      desc: row.description || "",
+      sizeStock: normalizeSizeStock(row.size_stock, Number(row.stock || 0))
     };
 
     const isDefault = staticSlugs.has(row.slug);
@@ -246,7 +248,12 @@ async function loadSupabaseProducts() {
       adminCatalog.custom.push(product);
       PRODUCTS[row.slug] = product;
     }
-    adminCatalog.inventory[row.slug] = { stock: Number(row.stock || 0), removed: false };
+    const sizeStock = normalizeSizeStock(row.size_stock, Number(row.stock || 0));
+    adminCatalog.inventory[row.slug] = {
+      stock: PRODUCT_SIZES.reduce((sum, size) => sum + sizeStock[size], 0),
+      sizeStock,
+      removed: false
+    };
   });
 
   applyCatalogToVitrine();
@@ -263,6 +270,12 @@ async function saveSupabaseProduct(product, active = true) {
     description: product.desc || "",
     price: product.price,
     stock: Number(product.stock || 0),
+    size_stock: product.sizeStock || {
+      P: 0,
+      M: 0,
+      G: 0,
+      GG: 0
+    },
     image_url: product.img,
     active
   };
@@ -278,6 +291,25 @@ function getProductStock(slug) {
   return Number(adminCatalog.inventory[slug]?.stock ?? 0);
 }
 
+function normalizeSizeStock(sizeStock, fallbackStock = 0) {
+  const normalized = {};
+  let hasConfiguredStock = false;
+
+  PRODUCT_SIZES.forEach((size) => {
+    const value = Number(sizeStock?.[size]);
+    if (Number.isFinite(value) && value >= 0) hasConfiguredStock = true;
+    normalized[size] = Number.isFinite(value) && value >= 0 ? value : 0;
+  });
+
+  if (!hasConfiguredStock && fallbackStock > 0) normalized.P = fallbackStock;
+  return normalized;
+}
+
+function getSizeStock(slug, size) {
+  const inventory = adminCatalog.inventory[slug];
+  return Number(inventory?.sizeStock?.[size] ?? 0);
+}
+
 function formatBRL(value) {
   return "R$ " + value.toFixed(2).replace(".", ",");
 }
@@ -288,8 +320,8 @@ let selectedDetailSize = "P";
 // Renderiza os dados da pagina de detalhes conforme o produto selecionado
 function renderProduct(slug = "conjunto-aurora") {
   currentProductSlug = PRODUCTS[slug] ? slug : "conjunto-aurora";
-  selectedDetailSize = "P";
   const product = PRODUCTS[currentProductSlug];
+  selectedDetailSize = PRODUCT_SIZES.find((size) => getSizeStock(currentProductSlug, size) > 0) || "P";
 
   const elements = {
     "detail-img": product.img,
@@ -314,15 +346,26 @@ function renderProduct(slug = "conjunto-aurora") {
   });
 
   document.querySelectorAll(".detail-size-btn").forEach((button) => {
-    const active = button.dataset.size === "P";
+    const active = button.dataset.size === selectedDetailSize;
+    const size = button.dataset.size;
+    const stock = getSizeStock(currentProductSlug, size);
+    button.disabled = stock <= 0;
     button.className = active
       ? "detail-size-btn px-gutter-md py-2 rounded-sm bg-primary text-on-primary font-mono text-mono-sm"
       : "detail-size-btn px-gutter-md py-2 rounded-sm bg-surface-container-low text-on-surface-variant font-mono text-mono-sm hover:bg-pink-soft";
+    if (stock <= 0) button.className += " opacity-50 cursor-not-allowed";
   });
+  const selectedSizeLabel = document.getElementById("detail-size-stock");
+  if (selectedSizeLabel) {
+    const stock = getSizeStock(currentProductSlug, selectedDetailSize);
+    selectedSizeLabel.textContent = stock > 0
+      ? selectedDetailSize + ": " + stock + " peça(s) em estoque"
+      : "Nenhum tamanho disponível";
+  }
 
   const detailAddButton = document.getElementById("detail-add-btn");
   if (detailAddButton) {
-    const unavailable = getProductStock(currentProductSlug) <= 0;
+    const unavailable = getSizeStock(currentProductSlug, selectedDetailSize) <= 0;
     detailAddButton.disabled = unavailable;
     detailAddButton.querySelector("span:last-child").textContent = unavailable ? "Sem estoque" : "Adicionar à sacola";
   }
@@ -361,9 +404,9 @@ const SLUG_MAP = {
 };
 
 document.querySelectorAll("[data-product-card]").forEach((card) => {
-  let selectedSize = "P";
   const name = card.dataset.name;
   const slug = SLUG_MAP[name] || "conjunto-aurora";
+  let selectedSize = PRODUCT_SIZES.find((size) => getSizeStock(slug, size) > 0) || "P";
   card.dataset.audience = "Feminino";
   const image = card.querySelector("img");
 
@@ -392,7 +435,7 @@ document.querySelectorAll("[data-product-card]").forEach((card) => {
   });
 
   card.querySelector("[data-add-bag]")?.addEventListener("click", () => {
-    if (getProductStock(slug) <= 0) return;
+    if (getSizeStock(slug, selectedSize) <= 0) return;
     const cart = getCart();
     cart.push({
       name,
@@ -402,7 +445,13 @@ document.querySelectorAll("[data-product-card]").forEach((card) => {
       qty: 1
     });
     saveCart(cart);
-    adminCatalog.inventory[slug].stock -= 1;
+    const inventory = adminCatalog.inventory[slug];
+    inventory.sizeStock[selectedSize] -= 1;
+    inventory.stock = PRODUCT_SIZES.reduce((sum, size) => sum + inventory.sizeStock[size], 0);
+    const product = PRODUCTS[slug];
+    product.sizeStock = inventory.sizeStock;
+    product.stock = inventory.stock;
+    saveSupabaseProduct(product, true).catch((error) => console.error(error));
     saveAdminCatalog();
     updateBagCount();
     navigate("cart");
@@ -464,16 +513,28 @@ document.querySelectorAll(".detail-size-btn").forEach((button) => {
       item.className = "detail-size-btn px-gutter-md py-2 rounded-sm bg-surface-container-low text-on-surface-variant font-mono text-mono-sm hover:bg-pink-soft";
     });
     button.className = "detail-size-btn px-gutter-md py-2 rounded-sm bg-primary text-on-primary font-mono text-mono-sm";
+    const stock = getSizeStock(currentProductSlug, selectedDetailSize);
+    const label = document.getElementById("detail-size-stock");
+    if (label) label.textContent = stock > 0 ? selectedDetailSize + ": " + stock + " peça(s) em estoque" : "Tamanho " + selectedDetailSize + " indisponível";
+    if (stock <= 0) {
+      button.disabled = true;
+      button.className += " opacity-50 cursor-not-allowed";
+    }
   });
 });
 
 document.getElementById("detail-add-btn")?.addEventListener("click", () => {
   const product = PRODUCTS[currentProductSlug];
-  if (getProductStock(currentProductSlug) <= 0) return;
+  if (getSizeStock(currentProductSlug, selectedDetailSize) <= 0) return;
   const cart = getCart();
   cart.push({ name: product.name, price: product.price, size: selectedDetailSize, img: product.img, qty: 1 });
   saveCart(cart);
-  adminCatalog.inventory[currentProductSlug].stock -= 1;
+  const inventory = adminCatalog.inventory[currentProductSlug];
+  inventory.sizeStock[selectedDetailSize] -= 1;
+  inventory.stock = PRODUCT_SIZES.reduce((sum, size) => sum + inventory.sizeStock[size], 0);
+  product.sizeStock = inventory.sizeStock;
+  product.stock = inventory.stock;
+  saveSupabaseProduct(product, true).catch((error) => console.error(error));
   saveAdminCatalog();
   updateBagCount();
   navigate("cart");
@@ -768,11 +829,16 @@ function applyCatalogToVitrine() {
 
     card.querySelector("h3")?.addEventListener("click", () => navigate("product", { slug: product.slug }));
     card.querySelector("[data-custom-add]")?.addEventListener("click", () => {
-      if (getProductStock(product.slug) <= 0) return;
+      if (getSizeStock(product.slug, "P") <= 0) return;
       const cart = getCart();
       cart.push({ name: product.name, price: product.price, size: "P", img: product.img, qty: 1 });
       saveCart(cart);
-      adminCatalog.inventory[product.slug].stock -= 1;
+      const inventory = adminCatalog.inventory[product.slug];
+      inventory.sizeStock.P -= 1;
+      inventory.stock = PRODUCT_SIZES.reduce((sum, size) => sum + inventory.sizeStock[size], 0);
+      product.sizeStock = inventory.sizeStock;
+      product.stock = inventory.stock;
+      saveSupabaseProduct(product, true).catch((error) => console.error(error));
       saveAdminCatalog();
       updateBagCount();
       navigate("cart");
@@ -822,7 +888,13 @@ document.getElementById("admin-add-form")?.addEventListener("submit", (event) =>
   const category = document.getElementById("admin-category").value;
   const audience = document.getElementById("admin-audience").value;
   const price = Number(document.getElementById("admin-price").value);
-  const stock = Number(document.getElementById("admin-stock").value);
+  const sizeStock = {
+    P: Number(document.getElementById("admin-stock-p").value),
+    M: Number(document.getElementById("admin-stock-m").value),
+    G: Number(document.getElementById("admin-stock-g").value),
+    GG: Number(document.getElementById("admin-stock-gg").value)
+  };
+  const stock = PRODUCT_SIZES.reduce((sum, size) => sum + sizeStock[size], 0);
   const urlPhoto = document.getElementById("admin-photo-url").value.trim();
   const description = document.getElementById("admin-description").value.trim();
   const img = selectedPhotoData || urlPhoto || "https://placehold.co/600x800/FFECEF/A12056?text=LD+Fitness";
@@ -836,6 +908,7 @@ document.getElementById("admin-add-form")?.addEventListener("submit", (event) =>
     subtitle: description || "Produto exclusivo da LD Fitness & Cheirosa",
     price,
     stock,
+    sizeStock,
     badge: "Novo",
     img,
     desc: description || "Produto selecionado pela administração da loja."
@@ -844,7 +917,7 @@ document.getElementById("admin-add-form")?.addEventListener("submit", (event) =>
   saveSupabaseProduct(product)
     .then(async () => {
       adminCatalog.custom.push(product);
-      adminCatalog.inventory[slug] = { stock, removed: false };
+      adminCatalog.inventory[slug] = { stock, sizeStock: { ...sizeStock }, removed: false };
       PRODUCTS[slug] = product;
       saveAdminCatalog();
       event.target.reset();
@@ -876,6 +949,7 @@ function renderAdmin() {
 
   inventory.innerHTML = allProducts.map((product) => {
     const state = adminCatalog.inventory[product.slug] || { stock: 12, removed: false };
+    const sizeStock = normalizeSizeStock(state.sizeStock, state.stock);
     return (
       '<article class="admin-inventory-card" data-admin-slug="' + product.slug + '">' +
       '<img src="' + product.img + '" alt="' + product.name + '">' +
@@ -884,7 +958,9 @@ function renderAdmin() {
       '<div class="admin-inventory-controls">' +
       '<input data-edit-name aria-label="Nome" value="' + product.name.replace(/"/g, "&quot;") + '">' +
       '<input data-edit-price aria-label="Preço" type="number" min="0" step="0.01" value="' + product.price + '">' +
-      '<input data-edit-stock aria-label="Estoque" type="number" min="0" step="1" value="' + state.stock + '">' +
+      '<div class="grid grid-cols-4 gap-gutter-xs">' +
+      PRODUCT_SIZES.map((size) => '<label class="admin-field">' + size + '<input data-edit-stock-' + size.toLowerCase() + ' aria-label="Estoque ' + size + '" type="number" min="0" step="1" value="' + sizeStock[size] + '"></label>').join("") +
+      '</div>' +
       '<input data-edit-photo aria-label="URL da foto" value="' + product.img.replace(/"/g, "&quot;") + '">' +
       '<select data-edit-audience aria-label="Público"><option value="Feminino"' + ((product.audience || "Feminino") === "Feminino" ? " selected" : "") + '>Feminino</option><option value="Masculino"' + ((product.audience || "Feminino") === "Masculino" ? " selected" : "") + '>Masculino</option></select>' +
       '</div></div>' +
@@ -907,16 +983,20 @@ function renderAdmin() {
       const slug = card.dataset.adminSlug;
       const name = card.querySelector("[data-edit-name]").value.trim();
       const price = Number(card.querySelector("[data-edit-price]").value);
-      const stock = Number(card.querySelector("[data-edit-stock]").value);
+      const sizeStock = {};
+      PRODUCT_SIZES.forEach((size) => {
+        sizeStock[size] = Number(card.querySelector("[data-edit-stock-" + size.toLowerCase() + "]").value);
+      });
+      const stock = PRODUCT_SIZES.reduce((sum, size) => sum + sizeStock[size], 0);
       const img = card.querySelector("[data-edit-photo]").value.trim();
       const audience = card.querySelector("[data-edit-audience]").value;
 
       if (!name || price < 0 || stock < 0) return;
-      adminCatalog.inventory[slug] = { ...adminCatalog.inventory[slug], stock };
+      adminCatalog.inventory[slug] = { ...adminCatalog.inventory[slug], stock, sizeStock };
 
       const custom = adminCatalog.custom.find((item) => item.slug === slug);
       if (custom) {
-        Object.assign(custom, { name, price, img, audience });
+        Object.assign(custom, { name, price, img, audience, sizeStock, stock });
       } else {
         adminCatalog.overrides[slug] = { ...(adminCatalog.overrides[slug] || {}), name, price, img, audience };
       }
@@ -929,9 +1009,11 @@ function renderAdmin() {
         desc: PRODUCTS[slug]?.desc || "",
         price,
         stock,
+        sizeStock,
         img
       };
       product.stock = stock;
+      product.sizeStock = sizeStock;
 
       try {
         await saveSupabaseProduct(product, true);
@@ -974,6 +1056,7 @@ function renderAdmin() {
               desc: product?.desc || "",
               price: product?.price || 0,
               stock: 0,
+              sizeStock: { P: 0, M: 0, G: 0, GG: 0 },
               img: product?.img || ""
             }, false);
             saveAdminCatalog();
