@@ -767,6 +767,10 @@ document.getElementById("detail-add-btn")?.addEventListener("click", () => {
   navigate("cart");
 });
 
+document.getElementById("detail-go-cart-btn")?.addEventListener("click", () => {
+  navigate("cart");
+});
+
 // Retorna ao catalogo a partir da pagina de detalhes
 document.querySelectorAll('[href*="#catalogo"]').forEach((link) => {
   link.addEventListener("click", (event) => {
