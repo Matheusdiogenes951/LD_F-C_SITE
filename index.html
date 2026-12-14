@@ -112,14 +112,14 @@
           <div class="lg:col-span-6">
             <div class="relative rounded-xl overflow-hidden border-2 border-gold-accent bg-surface-container-lowest p-2">
               <div class="rounded-lg overflow-hidden">
-                <img src="https://lh3.googleusercontent.com/aida/ALJJyrA4sTeK9orcsStdKtRk6cFB3yKwi3ra3gPCW6ncPoM5l9j9uolFxLoIBefpo8l6t4NMYDM00Wzrqyu7cSaL_zlLNnCn80fKVJUztmPC5VJBzYDiEMeMesPJNxDd8SW9rDkRW56AuMjKXTl-S_a1FJsL8SWLRMS_wclJS_fkG9m_CJU1Z_LihrTMRV6HzniVPqL03e7kcVaIjqMKz0VauT2sYSDDEuzjkios0hLdehZabgZqnpZeNQ" alt="Modelo vestindo conjunto fitness rosa com detalhes dourados da LD Fitness &amp; Cheirosa" class="w-full aspect-[16/10] lg:aspect-[4/3] object-cover">
+                <img id="home-look-image" src="https://lh3.googleusercontent.com/aida/ALJJyrA4sTeK9orcsStdKtRk6cFB3yKwi3ra3gPCW6ncPoM5l9j9uolFxLoIBefpo8l6t4NMYDM00Wzrqyu7cSaL_zlLNnCn80fKVJUztmPC5VJBzYDiEMeMesPJNxDd8SW9rDkRW56AuMjKXTl-S_a1FJsL8SWLRMS_wclJS_fkG9m_CJU1Z_LihrTMRV6HzniVPqL03e7kcVaIjqMKz0VauT2sYSDDEuzjkios0hLdehZabgZqnpZeNQ" alt="Look em destaque da LD Fitness &amp; Cheirosa" class="w-full aspect-[16/10] lg:aspect-[4/3] object-cover">
               </div>
-              <button type="button" data-route="product" class="absolute bottom-5 left-5 right-5 sm:right-auto sm:min-w-72 bg-surface-container-lowest rounded-lg border border-gold-accent p-gutter-md flex items-center justify-between gap-gutter-md text-left hover:bg-pink-soft transition-colors duration-state-change ease-state-change">
+              <button id="home-look-card" type="button" data-route="product" class="absolute bottom-5 left-5 right-5 sm:right-auto sm:min-w-72 bg-surface-container-lowest rounded-lg border border-gold-accent p-gutter-md flex items-center justify-between gap-gutter-md text-left hover:bg-pink-soft transition-colors duration-state-change ease-state-change">
                 <div>
                   <span class="font-label text-label-sm text-secondary uppercase tracking-wider">Look da Capa</span>
-                  <p class="font-title text-title-md text-on-surface">Conjunto Aurora Rosa</p>
+                  <p id="home-look-name" class="font-title text-title-md text-on-surface">Conjunto Aurora Rosa</p>
                 </div>
-                <span class="font-mono text-mono-sm text-primary tabular-nums">R$ 219,90</span>
+                <span id="home-look-price" class="font-mono text-mono-sm text-primary tabular-nums">R$ 219,90</span>
               </button>
             </div>
           </div>
@@ -522,9 +522,11 @@
               Rosa Blush • Poliamida dupla face com toque macio
             </p>
             <div class="flex items-baseline gap-gutter-md pt-gutter-sm">
+              <span id="detail-old-price" hidden class="font-mono text-mono-sm text-on-surface-variant line-through tabular-nums"></span>
               <span id="detail-price" class="font-headline text-headline-md text-primary tabular-nums" data-design-text-token="headline-md">
                 R$ 219,90
               </span>
+              <span id="detail-discount-badge" hidden class="px-gutter-sm py-1 rounded-full bg-error text-on-error font-label text-label-sm"></span>
               <span id="detail-installment" class="font-body text-body-md text-on-surface-variant tabular-nums" data-design-text-token="body-md">
                 ou 3x de R$ 73,30 sem juros
               </span>
@@ -756,6 +758,27 @@
           </div>
 
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-start">
+            <aside class="lg:col-span-12 bg-surface-container-lowest rounded-xl border border-gold-accent p-gutter-lg">
+              <h2 class="font-headline text-headline-md text-on-surface mb-gutter-lg">Look em destaque na tela inicial</h2>
+              <div class="grid grid-cols-1 md:grid-cols-12 gap-gutter-md items-end">
+                <label class="admin-field md:col-span-2">Nome do look
+                  <input id="admin-home-look-name" type="text" value="Conjunto Aurora Rosa">
+                </label>
+                <label class="admin-field md:col-span-2">Produto relacionado
+                  <select id="admin-home-look-slug"></select>
+                </label>
+                <label class="admin-field md:col-span-3">URL da foto
+                  <input id="admin-home-look-image" type="url" placeholder="https://...">
+                </label>
+                <label class="admin-field md:col-span-3">Enviar foto
+                  <input id="admin-home-look-file" type="file" accept="image/*">
+                </label>
+                <button id="admin-home-look-save" type="button" class="md:col-span-2 px-gutter-md py-2.5 rounded-full bg-primary text-on-primary font-label text-label-sm hover:bg-primary-container">
+                  Salvar destaque
+                </button>
+              </div>
+              <div id="admin-home-look-preview" class="admin-photo-preview hidden mt-gutter-md"></div>
+            </aside>
             <aside class="lg:col-span-4 bg-surface-container-lowest rounded-xl border border-gold-accent p-gutter-lg">
               <h2 class="font-headline text-headline-md text-on-surface mb-gutter-lg">Adicionar produto</h2>
               <form id="admin-add-form" class="flex flex-col gap-gutter-md">
@@ -780,6 +803,15 @@
                 <div class="grid grid-cols-2 gap-gutter-sm">
                   <label class="admin-field">Preço (R$)<input id="admin-price" required type="number" min="0" step="0.01" placeholder="199.90"></label>
                 </div>
+                <label class="admin-field">Desconto
+                  <select id="admin-discount-enabled">
+                    <option value="false">Sem desconto</option>
+                    <option value="true">Com desconto</option>
+                  </select>
+                </label>
+                <label class="admin-field">Porcentagem de desconto
+                  <input id="admin-discount-percent" type="number" min="0" max="90" step="1" value="0">
+                </label>
                 <div class="grid grid-cols-4 gap-gutter-xs">
                   <label class="admin-field">P<input id="admin-stock-p" required type="number" min="0" step="1" value="0"></label>
                   <label class="admin-field">M<input id="admin-stock-m" required type="number" min="0" step="1" value="0"></label>

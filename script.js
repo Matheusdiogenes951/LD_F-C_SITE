@@ -2,6 +2,12 @@ const SUPABASE_URL = "https://tuyybzyeuwterpdxlieq.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_lkpdaeB0f_ndbhb_xye6Eg_EZBnQj6K";
 const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 const PRODUCT_SIZES = ["P", "M", "G", "GG"];
+let homeLookConfig = {
+  slug: "conjunto-aurora",
+  name: "Conjunto Aurora Rosa",
+  image: ""
+};
+let homeLookUploadedImage = "";
 
 // Navegacao entre as telas da loja
 const pages = {
@@ -201,6 +207,7 @@ function saveAdminCatalog() {
   });
   applyCatalogToVitrine();
   renderAdmin();
+  applyHomeLookConfig();
 }
 
 async function loadSupabaseProducts() {
@@ -238,6 +245,8 @@ async function loadSupabaseProducts() {
       badge: row.badge || "Novo",
       img: row.image_url || "https://placehold.co/600x800/FFECEF/A12056?text=LD+Fitness",
       desc: row.description || "",
+      discountEnabled: row.discount_enabled === true,
+      discountPercent: Number(row.discount_percent || 0),
       sizeStock: normalizeSizeStock(row.size_stock, Number(row.stock || 0))
     };
 
@@ -270,6 +279,8 @@ async function saveSupabaseProduct(product, active = true) {
     description: product.desc || "",
     price: product.price,
     stock: Number(product.stock || 0),
+    discount_enabled: product.discountEnabled === true,
+    discount_percent: getDiscountPercent(product),
     size_stock: product.sizeStock || {
       P: 0,
       M: 0,
@@ -285,6 +296,83 @@ async function saveSupabaseProduct(product, active = true) {
     .upsert(payload, { onConflict: "slug" });
 
   if (error) throw error;
+}
+
+async function loadHomeLookConfig() {
+  const fallback = localStorage.getItem("ld_home_look");
+  if (fallback) {
+    try {
+      homeLookConfig = { ...homeLookConfig, ...JSON.parse(fallback) };
+    } catch {}
+  }
+
+  const { data, error } = await supabaseClient
+    .from("store_settings")
+    .select("value")
+    .eq("key", "home_look")
+    .maybeSingle();
+
+  if (!error && data?.value) {
+    homeLookConfig = { ...homeLookConfig, ...data.value };
+  }
+
+  applyHomeLookConfig();
+}
+
+function applyHomeLookConfig() {
+  const product = PRODUCTS[homeLookConfig.slug];
+  const name = homeLookConfig.name || product?.name || "Produto em destaque";
+  const image = homeLookConfig.image || product?.img || "";
+
+  const nameElement = document.getElementById("home-look-name");
+  const imageElement = document.getElementById("home-look-image");
+  const priceElement = document.getElementById("home-look-price");
+  const card = document.getElementById("home-look-card");
+
+  if (nameElement) nameElement.textContent = name;
+  if (imageElement && image) {
+    imageElement.src = image;
+    imageElement.alt = name;
+  }
+  if (priceElement && product) {
+    const percent = getDiscountPercent(product);
+    priceElement.textContent = percent > 0
+      ? "-" + percent + "% • " + formatBRL(getFinalPrice(product))
+      : formatBRL(product.price);
+  }
+  if (card) {
+    card.onclick = () => navigate("product", { slug: homeLookConfig.slug });
+  }
+
+  const nameInput = document.getElementById("admin-home-look-name");
+  const slugInput = document.getElementById("admin-home-look-slug");
+  const imageInput = document.getElementById("admin-home-look-image");
+  if (nameInput) nameInput.value = homeLookConfig.name || "";
+  if (slugInput) slugInput.value = homeLookConfig.slug;
+  if (imageInput) imageInput.value = homeLookConfig.image || "";
+}
+
+async function saveHomeLookConfig() {
+  const nameInput = document.getElementById("admin-home-look-name");
+  const slugInput = document.getElementById("admin-home-look-slug");
+  const imageInput = document.getElementById("admin-home-look-image");
+  const config = {
+    slug: slugInput.value,
+    name: nameInput.value.trim(),
+    image: homeLookUploadedImage || imageInput.value.trim()
+  };
+
+  if (!config.name) return;
+  homeLookConfig = config;
+  localStorage.setItem("ld_home_look", JSON.stringify(config));
+
+  const { error } = await supabaseClient
+    .from("store_settings")
+    .upsert({ key: "home_look", value: config }, { onConflict: "key" });
+
+  if (error) throw error;
+  homeLookUploadedImage = "";
+  applyHomeLookConfig();
 }
 
 function getProductStock(slug) {
@@ -314,6 +402,30 @@ function formatBRL(value) {
   return "R$ " + value.toFixed(2).replace(".", ",");
 }
 
+function getDiscountPercent(product) {
+  if (!product?.discountEnabled) return 0;
+  return Math.min(90, Math.max(0, Number(product.discountPercent || 0)));
+}
+
+function getFinalPrice(product) {
+  const percent = getDiscountPercent(product);
+  return percent > 0 ? Number(product.price) * (1 - percent / 100) : Number(product.price);
+}
+
+function getPriceMarkup(product) {
+  if (getDiscountPercent(product) <= 0) {
+    return '<span class="font-mono text-mono-sm text-primary whitespace-nowrap">' + formatBRL(Number(product.price)) + '</span>';
+  }
+
+  return (
+    '<div class="flex flex-col items-end">' +
+    '<span class="px-2 py-0.5 rounded-full bg-error text-on-error font-label text-label-sm">-' + getDiscountPercent(product) + '%</span>' +
+    '<span class="font-mono text-mono-sm text-on-surface-variant line-through">' + formatBRL(Number(product.price)) + '</span>' +
+    '<span class="font-mono text-mono-sm text-primary whitespace-nowrap">' + formatBRL(getFinalPrice(product)) + '</span>' +
+    '</div>'
+  );
+}
+
 let currentProductSlug = "conjunto-aurora";
 let selectedDetailSize = "P";
 
@@ -328,8 +440,8 @@ function renderProduct(slug = "conjunto-aurora") {
     "detail-category": product.category,
     "detail-name": product.name,
     "detail-subtitle": product.subtitle,
-    "detail-price": formatBRL(product.price),
-    "detail-installment": "ou 3x de " + formatBRL(product.price / 3) + " sem juros",
+    "detail-price": formatBRL(getFinalPrice(product)),
+    "detail-installment": "ou 3x de " + formatBRL(getFinalPrice(product) / 3) + " sem juros",
     "detail-desc": product.desc,
     "detail-badge": product.badge
   };
@@ -344,6 +456,18 @@ function renderProduct(slug = "conjunto-aurora") {
       element.textContent = value;
     }
   });
+
+  const percent = getDiscountPercent(product);
+  const oldPrice = document.getElementById("detail-old-price");
+  const discountBadge = document.getElementById("detail-discount-badge");
+  if (oldPrice) {
+    oldPrice.hidden = percent <= 0;
+    oldPrice.textContent = percent > 0 ? formatBRL(product.price) : "";
+  }
+  if (discountBadge) {
+    discountBadge.hidden = percent <= 0;
+    discountBadge.textContent = percent > 0 ? "-" + percent + "%" : "";
+  }
 
   document.querySelectorAll(".detail-size-btn").forEach((button) => {
     const active = button.dataset.size === selectedDetailSize;
@@ -527,7 +651,7 @@ document.getElementById("detail-add-btn")?.addEventListener("click", () => {
   const product = PRODUCTS[currentProductSlug];
   if (getSizeStock(currentProductSlug, selectedDetailSize) <= 0) return;
   const cart = getCart();
-  cart.push({ name: product.name, price: product.price, size: selectedDetailSize, img: product.img, qty: 1 });
+  cart.push({ name: product.name, price: getFinalPrice(product), size: selectedDetailSize, img: product.img, qty: 1 });
   saveCart(cart);
   const inventory = adminCatalog.inventory[currentProductSlug];
   inventory.sizeStock[selectedDetailSize] -= 1;
@@ -782,7 +906,7 @@ function applyCatalogToVitrine() {
     if (removed) return;
 
     card.dataset.name = product.name;
-    card.dataset.price = String(product.price);
+    card.dataset.price = String(getFinalPrice(product));
     card.dataset.category = product.category === "Tops & Blusas" ? "Tops" : product.category.replace(" Fitness", "");
     card.dataset.audience = product.audience || "Feminino";
 
@@ -798,7 +922,7 @@ function applyCatalogToVitrine() {
     }
     if (title) title.textContent = product.name;
     if (subtitle) subtitle.textContent = product.subtitle;
-    if (price) price.textContent = formatBRL(product.price);
+    if (price) price.innerHTML = getPriceMarkup(product).replace("font-mono text-mono-sm text-primary whitespace-nowrap", "font-mono text-mono-sm text-primary tabular-nums whitespace-nowrap");
     if (addButton) {
       addButton.disabled = inventory.stock <= 0;
       addButton.innerHTML = inventory.stock <= 0
@@ -817,12 +941,12 @@ function applyCatalogToVitrine() {
     card.dataset.productCard = "true";
     card.dataset.category = product.category;
     card.dataset.name = product.name;
-    card.dataset.price = String(product.price);
+    card.dataset.price = String(getFinalPrice(product));
     card.dataset.audience = product.audience || "Feminino";
     card.innerHTML =
       '<div class="flex flex-col gap-gutter-sm">' +
       '<div class="relative aspect-[3/4] rounded-md bg-pink-soft overflow-hidden"><img src="' + product.img + '" alt="' + product.name + '" class="w-full h-full object-cover"><span class="absolute top-3 left-3 px-gutter-sm py-1 rounded-full bg-pink-soft border border-gold-accent text-secondary font-label text-label-sm">Novo</span></div>' +
-      '<header class="flex items-start justify-between gap-gutter-sm pt-gutter-xs"><div><h3 class="font-title text-title-md text-on-surface cursor-pointer">' + product.name + '</h3><p class="font-body text-body-md text-on-surface-variant">' + (product.subtitle || product.category) + '</p></div><span class="font-mono text-mono-sm text-primary whitespace-nowrap">' + formatBRL(product.price) + '</span></header>' +
+      '<header class="flex items-start justify-between gap-gutter-sm pt-gutter-xs"><div><h3 class="font-title text-title-md text-on-surface cursor-pointer">' + product.name + '</h3><p class="font-body text-body-md text-on-surface-variant">' + (product.subtitle || product.category) + '</p></div>' + getPriceMarkup(product) + '</header>' +
       '<div class="font-body text-body-md text-on-surface-variant">Estoque: ' + stock + '</div></div>' +
       '<footer><button type="button" data-custom-add class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-2.5 rounded-full bg-primary text-on-primary font-label text-label-lg hover:bg-primary-container"' + (stock <= 0 ? " disabled" : "") + '><span class="material-symbols-outlined text-[18px]">shopping_bag</span><span>' + (stock <= 0 ? "Sem estoque" : "Adicionar à sacola") + '</span></button></footer>';
     grid.appendChild(card);
@@ -831,7 +955,7 @@ function applyCatalogToVitrine() {
     card.querySelector("[data-custom-add]")?.addEventListener("click", () => {
       if (getSizeStock(product.slug, "P") <= 0) return;
       const cart = getCart();
-      cart.push({ name: product.name, price: product.price, size: "P", img: product.img, qty: 1 });
+      cart.push({ name: product.name, price: getFinalPrice(product), size: "P", img: product.img, qty: 1 });
       saveCart(cart);
       const inventory = adminCatalog.inventory[product.slug];
       inventory.sizeStock.P -= 1;
@@ -888,6 +1012,8 @@ document.getElementById("admin-add-form")?.addEventListener("submit", (event) =>
   const category = document.getElementById("admin-category").value;
   const audience = document.getElementById("admin-audience").value;
   const price = Number(document.getElementById("admin-price").value);
+  const discountEnabled = document.getElementById("admin-discount-enabled").value === "true";
+  const discountPercent = Number(document.getElementById("admin-discount-percent").value);
   const sizeStock = {
     P: Number(document.getElementById("admin-stock-p").value),
     M: Number(document.getElementById("admin-stock-m").value),
@@ -907,6 +1033,8 @@ document.getElementById("admin-add-form")?.addEventListener("submit", (event) =>
     audience,
     subtitle: description || "Produto exclusivo da LD Fitness & Cheirosa",
     price,
+    discountEnabled,
+    discountPercent,
     stock,
     sizeStock,
     badge: "Novo",
@@ -936,6 +1064,14 @@ function renderAdmin() {
   const inventory = document.getElementById("admin-inventory");
   if (!inventory) return;
 
+  const lookSlug = document.getElementById("admin-home-look-slug");
+  if (lookSlug) {
+    lookSlug.innerHTML = Object.entries(PRODUCTS).map(([slug, product]) =>
+      '<option value="' + slug + '"' + (slug === homeLookConfig.slug ? " selected" : "") + ">" +
+      product.name + "</option>"
+    ).join("");
+  }
+
   const allProducts = [
     ...Object.entries(PRODUCTS)
       .filter(([slug]) => !adminCatalog.deleted.includes(slug))
@@ -958,6 +1094,8 @@ function renderAdmin() {
       '<div class="admin-inventory-controls">' +
       '<input data-edit-name aria-label="Nome" value="' + product.name.replace(/"/g, "&quot;") + '">' +
       '<input data-edit-price aria-label="Preço" type="number" min="0" step="0.01" value="' + product.price + '">' +
+      '<select data-edit-discount aria-label="Desconto"><option value="false"' + (!product.discountEnabled ? " selected" : "") + '>Sem desconto</option><option value="true"' + (product.discountEnabled ? " selected" : "") + '>Com desconto</option></select>' +
+      '<input data-edit-discount-percent aria-label="Porcentagem de desconto" type="number" min="0" max="90" step="1" value="' + getDiscountPercent(product) + '">' +
       '<div class="grid grid-cols-4 gap-gutter-xs">' +
       PRODUCT_SIZES.map((size) => '<label class="admin-field">' + size + '<input data-edit-stock-' + size.toLowerCase() + ' aria-label="Estoque ' + size + '" type="number" min="0" step="1" value="' + sizeStock[size] + '"></label>').join("") +
       '</div>' +
@@ -983,6 +1121,8 @@ function renderAdmin() {
       const slug = card.dataset.adminSlug;
       const name = card.querySelector("[data-edit-name]").value.trim();
       const price = Number(card.querySelector("[data-edit-price]").value);
+      const discountEnabled = card.querySelector("[data-edit-discount]").value === "true";
+      const discountPercent = Number(card.querySelector("[data-edit-discount-percent]").value);
       const sizeStock = {};
       PRODUCT_SIZES.forEach((size) => {
         sizeStock[size] = Number(card.querySelector("[data-edit-stock-" + size.toLowerCase() + "]").value);
@@ -991,14 +1131,14 @@ function renderAdmin() {
       const img = card.querySelector("[data-edit-photo]").value.trim();
       const audience = card.querySelector("[data-edit-audience]").value;
 
-      if (!name || price < 0 || stock < 0) return;
+      if (!name || price < 0 || stock < 0 || discountPercent < 0 || discountPercent > 90) return;
       adminCatalog.inventory[slug] = { ...adminCatalog.inventory[slug], stock, sizeStock };
 
       const custom = adminCatalog.custom.find((item) => item.slug === slug);
       if (custom) {
-        Object.assign(custom, { name, price, img, audience, sizeStock, stock });
+        Object.assign(custom, { name, price, img, audience, sizeStock, stock, discountEnabled, discountPercent });
       } else {
-        adminCatalog.overrides[slug] = { ...(adminCatalog.overrides[slug] || {}), name, price, img, audience };
+        adminCatalog.overrides[slug] = { ...(adminCatalog.overrides[slug] || {}), name, price, img, audience, discountEnabled, discountPercent };
       }
       const product = adminCatalog.custom.find((item) => item.slug === slug) || {
         slug,
@@ -1008,12 +1148,16 @@ function renderAdmin() {
         subtitle: PRODUCTS[slug]?.subtitle || "",
         desc: PRODUCTS[slug]?.desc || "",
         price,
+        discountEnabled,
+        discountPercent,
         stock,
         sizeStock,
         img
       };
       product.stock = stock;
       product.sizeStock = sizeStock;
+      product.discountEnabled = discountEnabled;
+      product.discountPercent = discountPercent;
 
       try {
         await saveSupabaseProduct(product, true);
@@ -1115,6 +1259,43 @@ document.getElementById("admin-logout")?.addEventListener("click", async () => {
   navigate("home");
 });
 
+document.getElementById("admin-home-look-save")?.addEventListener("click", async () => {
+  try {
+    await saveHomeLookConfig();
+    showSuccessModal("Look da tela inicial atualizado.");
+  } catch (error) {
+    console.error(error);
+    showSuccessModal("Não foi possível atualizar o destaque: " + error.message);
+  }
+});
+
+document.getElementById("admin-home-look-image")?.addEventListener("input", (event) => {
+  homeLookUploadedImage = "";
+  const preview = document.getElementById("admin-home-look-preview");
+  if (!preview) return;
+  if (event.target.value) {
+    preview.style.backgroundImage = "url('" + event.target.value + "')";
+    preview.classList.remove("hidden");
+  } else {
+    preview.classList.add("hidden");
+  }
+});
+
+document.getElementById("admin-home-look-file")?.addEventListener("change", (event) => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    homeLookUploadedImage = String(reader.result);
+    const preview = document.getElementById("admin-home-look-preview");
+    if (preview) {
+      preview.style.backgroundImage = "url('" + homeLookUploadedImage + "')";
+      preview.classList.remove("hidden");
+    }
+  };
+  reader.readAsDataURL(file);
+});
+
 // Fecha o modal sem sair da pagina que estava aberta
 function closeAuthModal() {
   navigate(authReturnRoute, { slug: authReturnSlug });
@@ -1140,3 +1321,4 @@ applyCatalogToVitrine();
 renderAdmin();
 routeFromHash();
 loadSupabaseProducts();
+loadHomeLookConfig();
