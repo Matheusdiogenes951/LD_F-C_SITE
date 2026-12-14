@@ -213,21 +213,19 @@ async function loadSupabaseProducts() {
     return;
   }
 
-  if (!data || data.length === 0) return;
-
   const staticSlugs = new Set([
     "conjunto-aurora", "macaquinho-perola", "conjunto-champagne",
     "legging-essencial", "top-halter", "conjunto-velvet"
   ]);
   adminCatalog = { inventory: {}, overrides: {}, custom: [], deleted: [] };
 
+  // O painel administrativo deve representar exatamente o banco:
+  // nenhum produto removido permanece em PRODUCTS ou em adminCatalog.
   for (const slug of Object.keys(PRODUCTS)) {
-    if (!data.some((row) => row.slug === slug)) {
-      delete PRODUCTS[slug];
-    }
+    delete PRODUCTS[slug];
   }
 
-  data.forEach((row) => {
+  (data || []).forEach((row) => {
     if (!row.active) return;
     const product = {
       slug: row.slug,
@@ -868,9 +866,12 @@ function renderAdmin() {
   const allProducts = [
     ...Object.entries(PRODUCTS)
       .filter(([slug]) => !adminCatalog.deleted.includes(slug))
+      .filter(([slug]) => !adminCatalog.inventory[slug]?.removed)
       .filter(([slug]) => !adminCatalog.custom.some((item) => item.slug === slug))
       .map(([slug, product]) => ({ slug, ...product })),
-    ...adminCatalog.custom
+    ...adminCatalog.custom.filter((product) =>
+      !adminCatalog.inventory[product.slug]?.removed
+    )
   ];
 
   inventory.innerHTML = allProducts.map((product) => {
