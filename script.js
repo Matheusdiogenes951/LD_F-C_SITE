@@ -8,6 +8,11 @@ let homeLookConfig = {
   image: ""
 };
 let homeLookUploadedImage = "";
+const ADMIN_EMAILS = [
+  "mathuesdiorgines26@gmail.com",
+  "sofiamatheusdiogenes@gmail.com",
+  "sofiamatheusdiogenes"
+];
 
 // Navegacao entre as telas da loja
 const pages = {
@@ -852,7 +857,7 @@ function renderCart() {
 }
 
 // Cria o pedido em texto e abre o WhatsApp da loja
-document.getElementById("checkout-whatsapp")?.addEventListener("click", () => {
+document.getElementById("checkout-whatsapp")?.addEventListener("click", async () => {
   const cart = getCart();
   if (cart.length === 0) {
     showSuccessModal("Adicione pelo menos um produto ao carrinho antes de finalizar o pedido.");
@@ -872,6 +877,18 @@ document.getElementById("checkout-whatsapp")?.addEventListener("click", () => {
   const city = document.getElementById("checkout-city").value.trim();
   const state = document.getElementById("checkout-state").value.trim().toUpperCase();
 
+  const deliveryAddress = {
+    name: customerName,
+    phone: customerPhone,
+    cep,
+    address,
+    number,
+    complement,
+    neighborhood,
+    city,
+    state
+  };
+
   const lines = cart.map((item) => {
     const quantity = item.qty || 1;
     return "👗 " + item.name +
@@ -881,6 +898,41 @@ document.getElementById("checkout-whatsapp")?.addEventListener("click", () => {
   });
 
   const subtotal = cart.reduce((sum, item) => sum + item.price * (item.qty || 1), 0);
+  const { data: userData } = await supabaseClient.auth.getUser();
+  if (userData?.user) {
+    await supabaseClient.from("profiles").upsert({
+      id: userData.user.id,
+      name: customerName,
+      email: userData.user.email,
+      phone: customerPhone,
+      delivery_address: deliveryAddress
+    });
+
+    const { data: order, error: orderError } = await supabaseClient
+      .from("orders")
+      .insert({
+        user_id: userData.user.id,
+        status: "awaiting_whatsapp",
+        subtotal,
+        shipping: 0,
+        total: subtotal,
+        delivery_address: deliveryAddress
+      })
+      .select("id")
+      .single();
+
+    if (!orderError && order) {
+      const items = cart.map((item) => ({
+        order_id: order.id,
+        product_id: null,
+        quantity: item.qty || 1,
+        size: item.size || "P",
+        unit_price: item.price
+      }));
+      await supabaseClient.from("order_items").insert(items);
+    }
+  }
+
   const message =
     "✨ Olá, LD Fitness & Cheirosa! ✨\n" +
     "Gostaria de fazer este pedido pelo site 💕\n\n" +
@@ -941,11 +993,63 @@ document.getElementById("toggle-pass")?.addEventListener("click", () => {
   icon.textContent = show ? "visibility_off" : "visibility";
 });
 
+document.getElementById("forgot-link")?.addEventListener("click", async (event) => {
+  event.preventDefault();
+  const email = document.getElementById("auth-email").value.trim().toLowerCase();
+  const feedback = document.getElementById("auth-feedback");
+  if (!email) {
+    feedback.textContent = "Informe seu e-mail antes de solicitar a recuperação.";
+    feedback.hidden = false;
+    return;
+  }
+
+  const { error } = await supabaseClient.auth.resetPasswordForEmail(email, {
+    redirectTo: window.location.origin + "/#auth"
+  });
+
+  feedback.textContent = error
+    ? "Não foi possível enviar o e-mail: " + error.message
+    : "E-mail de recuperação enviado. Confira sua caixa de entrada.";
+  feedback.hidden = false;
+});
+
 function confirmAuth(message) {
   const feedback = document.getElementById("auth-feedback");
   feedback.textContent = message;
   feedback.hidden = false;
   setTimeout(closeAuthModal, 900);
+}
+
+async function loadCustomerAccount(user) {
+  const account = document.getElementById("customer-account");
+  const nameElement = document.getElementById("customer-account-name");
+  const ordersElement = document.getElementById("customer-orders");
+  if (!account || !nameElement || !ordersElement) return;
+
+  const { data: profile } = await supabaseClient
+    .from("profiles")
+    .select("name")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  nameElement.textContent = profile?.name || user.email;
+  account.hidden = false;
+
+  const { data: orders } = await supabaseClient
+    .from("orders")
+    .select("id, status, total, created_at")
+    .eq("user_id", user.id)
+    .order("created_at", { ascending: false })
+    .limit(10);
+
+  ordersElement.innerHTML = orders?.length
+    ? orders.map((order) =>
+        '<div class="rounded-md border border-outline-variant p-gutter-sm">' +
+        '<strong class="font-label text-label-sm text-on-surface">Pedido #' + String(order.id).slice(0, 8).toUpperCase() + '</strong>' +
+        '<p class="font-body text-body-md text-on-surface-variant">' + formatBRL(Number(order.total)) + ' • ' + (order.status || "Pendente") + '</p>' +
+        '</div>'
+      ).join("")
+    : '<p class="font-body text-body-md text-on-surface-variant">Nenhuma compra registrada.</p>';
 }
 
 document.getElementById("auth-form")?.addEventListener("submit", async (event) => {
@@ -955,6 +1059,18 @@ document.getElementById("auth-form")?.addEventListener("submit", async (event) =
   const name = document.getElementById("auth-name").value.trim();
   const isRegister = !document.getElementById("name-field").hidden;
   const feedback = document.getElementById("auth-feedback");
+
+  if (isRegister && ADMIN_EMAILS.includes(email)) {
+    feedback.textContent = "Este e-mail pertence à área administrativa.";
+    feedback.hidden = false;
+    return;
+  }
+
+  if (isRegister && password.length < 6) {
+    feedback.textContent = "A senha deve ter pelo menos 6 caracteres.";
+    feedback.hidden = false;
+    return;
+  }
 
   const result = isRegister
     ? await supabaseClient.auth.signUp({
@@ -971,12 +1087,35 @@ document.getElementById("auth-form")?.addEventListener("submit", async (event) =
   }
 
   if (isRegister) {
-    feedback.textContent = "Conta criada. Confirme o e-mail, se solicitado.";
+    const identities = result.data.user?.identities;
+    if (result.data.user && Array.isArray(identities) && identities.length === 0) {
+      feedback.textContent = "Este e-mail já possui uma conta cadastrada.";
+      await supabaseClient.auth.signOut();
+      feedback.hidden = false;
+      return;
+    }
+
+    const user = result.data.user;
+    if (user) {
+      await supabaseClient.from("profiles").upsert({
+        id: user.id,
+        name,
+        email
+      });
+    }
+
+    feedback.textContent = "Conta criada! Confirme o e-mail, se solicitado.";
     feedback.hidden = false;
     return;
   }
 
   const user = result.data.user;
+  await supabaseClient.from("profiles").upsert({
+    id: user.id,
+    name: user.user_metadata?.name || name || "",
+    email
+  });
+
   const { data: admin } = await supabaseClient
     .from("app_admins")
     .select("user_id")
@@ -989,8 +1128,16 @@ document.getElementById("auth-form")?.addEventListener("submit", async (event) =
     feedback.hidden = false;
     setTimeout(() => navigate("admin"), 600);
   } else {
+    await loadCustomerAccount(user);
     confirmAuth("Login realizado!");
   }
+});
+
+document.getElementById("customer-logout")?.addEventListener("click", async () => {
+  await supabaseClient.auth.signOut();
+  adminAccessVerified = false;
+  document.getElementById("customer-account").hidden = true;
+  closeAuthModal();
 });
 
 // Aplicacao das alteracoes administrativas na vitrine
@@ -1452,5 +1599,9 @@ supabaseClient.auth.onAuthStateChange((_event, session) => {
   adminAccessPromise = null;
   if (!session) {
     sessionStorage.removeItem("ld_is_admin");
+    const account = document.getElementById("customer-account");
+    if (account) account.hidden = true;
+  } else {
+    loadCustomerAccount(session.user);
   }
 });
