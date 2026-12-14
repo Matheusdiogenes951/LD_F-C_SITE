@@ -440,7 +440,13 @@ function normalizeSizeStock(sizeStock, fallbackStock = 0) {
 
 function getSizeStock(slug, size) {
   const inventory = adminCatalog.inventory[slug];
-  return Number(inventory?.sizeStock?.[size] ?? 0);
+  if (inventory?.sizeStock?.[size] !== undefined) {
+    return Number(inventory.sizeStock[size] || 0);
+  }
+
+  // Compatibilidade com o estoque antigo, usado antes de size_stock existir.
+  if (size === "P") return Number(inventory?.stock ?? 0);
+  return 0;
 }
 
 function formatBRL(value) {
@@ -627,6 +633,7 @@ document.querySelectorAll("[data-product-card]").forEach((card) => {
     saveCart(cart);
     const inventory = adminCatalog.inventory[slug];
     if (inventory) {
+      inventory.sizeStock = normalizeSizeStock(inventory.sizeStock, inventory.stock);
       inventory.sizeStock[selectedSize] -= 1;
       inventory.stock = PRODUCT_SIZES.reduce((sum, size) => sum + inventory.sizeStock[size], 0);
       if (product) {
@@ -713,6 +720,7 @@ document.getElementById("detail-add-btn")?.addEventListener("click", () => {
   cart.push({ name: product.name, price: getFinalPrice(product), size: selectedDetailSize, img: product.img, qty: 1 });
   saveCart(cart);
   const inventory = adminCatalog.inventory[currentProductSlug];
+  inventory.sizeStock = normalizeSizeStock(inventory?.sizeStock, inventory?.stock);
   inventory.sizeStock[selectedDetailSize] -= 1;
   inventory.stock = PRODUCT_SIZES.reduce((sum, size) => sum + inventory.sizeStock[size], 0);
   product.sizeStock = inventory.sizeStock;
@@ -1016,6 +1024,7 @@ function applyCatalogToVitrine() {
       cart.push({ name: product.name, price: getFinalPrice(product), size: "P", img: product.img, qty: 1 });
       saveCart(cart);
       const inventory = adminCatalog.inventory[product.slug];
+      inventory.sizeStock = normalizeSizeStock(inventory?.sizeStock, inventory?.stock);
       inventory.sizeStock.P -= 1;
       inventory.stock = PRODUCT_SIZES.reduce((sum, size) => sum + inventory.sizeStock[size], 0);
       product.sizeStock = inventory.sizeStock;
