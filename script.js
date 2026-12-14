@@ -870,24 +870,31 @@ document.getElementById("checkout-whatsapp")?.addEventListener("click", () => {
 
   const lines = cart.map((item) => {
     const quantity = item.qty || 1;
-    return "- " + item.name + " | Tamanho: " + item.size + " | Quantidade: " + quantity + " | " + formatBRL(item.price * quantity);
+    return "👗 " + item.name +
+      "\n   📏 Tamanho: " + item.size +
+      "\n   🔢 Quantidade: " + quantity +
+      "\n   💰 Valor: " + formatBRL(item.price * quantity);
   });
 
   const subtotal = cart.reduce((sum, item) => sum + item.price * (item.qty || 1), 0);
   const message =
-    "Olá! Gostaria de fazer o pedido pelo site da LD Fitness & Cheirosa:\n\n" +
-    lines.join("\n") +
-    "\n\nSubtotal: " + formatBRL(subtotal) +
-    "\nFrete: A combinar" +
-    "\nTotal dos produtos: " + formatBRL(subtotal) +
-    "\n\nDados da entrega:" +
-    "\nNome: " + customerName +
-    "\nWhatsApp: " + customerPhone +
-    "\nEndereço: " + address + ", " + number +
+    "✨ Olá, LD Fitness & Cheirosa! ✨\n" +
+    "Gostaria de fazer este pedido pelo site 💕\n\n" +
+    "🛍️ *MEUS PRODUTOS*\n" +
+    lines.join("\n\n") +
+    "\n\n💵 *RESUMO DO PEDIDO*\n" +
+    "Subtotal: " + formatBRL(subtotal) +
+    "\n🚚 Frete: A combinar" +
+    "\n🧾 Total dos produtos: " + formatBRL(subtotal) +
+    "\n\n📍 *DADOS PARA ENTREGA*\n" +
+    "👤 Nome: " + customerName +
+    "\n📱 WhatsApp: " + customerPhone +
+    "\n🏠 Endereço: " + address + ", " + number +
     (complement ? " - " + complement : "") +
-    "\nBairro: " + neighborhood +
-    "\nCidade/UF: " + city + "/" + state +
-    "\nCEP: " + cep;
+    "\n🏘️ Bairro: " + neighborhood +
+    "\n🌆 Cidade/UF: " + city + "/" + state +
+    "\n📮 CEP: " + cep +
+    "\n\nAguardo o contato para combinar o frete e finalizar o pedido, por favor! 💖";
 
   window.open("https://wa.me/5585996706483?text=" + encodeURIComponent(message), "_blank", "noopener,noreferrer");
 });
