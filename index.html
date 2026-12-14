@@ -46,8 +46,8 @@
       <p class="font-label text-label-sm text-on-primary">Enviamos para todo o Brasil • Atendimento exclusivo via Instagram @ld_fitness_cheirosa</p>
     </div>
 
-    <header class="sticky top-0 z-30 bg-surface-container-lowest border-b border-gold-accent">
-      <div class="max-w-7xl mx-auto px-gutter-md md:px-page-margin py-gutter-md flex items-center justify-between gap-gutter-md">
+    <header class="site-header sticky top-0 z-30 bg-surface-container-lowest border-b border-gold-accent">
+      <div class="site-header-inner max-w-7xl mx-auto px-gutter-md md:px-page-margin py-gutter-md flex items-center justify-between gap-gutter-md">
         <button type="button" data-route="home" class="flex items-center gap-gutter-sm group text-left" aria-label="Ir para a vitrine">
           <img src="assets/ld-fitness-cheirosa-logo.jpg" alt="LD Fitness &amp; Cheirosa" class="w-12 h-12 rounded-full object-cover border-2 border-gold-accent bg-surface-container-lowest">
           <span class="flex flex-col"><span class="font-headline text-title-md sm:text-title-lg text-on-surface leading-tight whitespace-nowrap">LD Fitness</span><span class="font-label text-label-sm text-secondary uppercase tracking-widest whitespace-nowrap">&amp; Cheirosa</span></span>
@@ -60,10 +60,16 @@
         </nav>
         <div class="flex items-center gap-gutter-sm">
           <button type="button" data-route="auth" aria-label="Entrar ou cadastrar" class="inline-flex items-center justify-center gap-gutter-xs w-9 h-9 sm:w-auto sm:h-auto sm:px-gutter-md sm:py-2 rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface font-label text-label-sm hover:border-gold-accent hover:text-primary"><span class="material-symbols-outlined text-[18px]">person</span><span class="hidden sm:inline">Entrar / Cadastrar</span></button>
-          <button type="button" data-route="cart" class="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-2 rounded-full bg-primary text-on-primary font-label text-label-lg whitespace-nowrap hover:bg-primary-container"><span class="material-symbols-outlined text-[18px]">shopping_bag</span><span>Carrinho (<span id="bag-count" class="tabular-nums">0</span>)</span></button>
+          <button type="button" data-route="cart" class="cart-header-button inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-2 rounded-full bg-primary text-on-primary font-label text-label-lg whitespace-nowrap hover:bg-primary-container"><span class="material-symbols-outlined text-[18px]">shopping_bag</span><span id="cart-header-label">Carrinho (<span id="bag-count" class="tabular-nums">0</span>)</span></button>
         </div>
       </div>
     </header>
+    <nav id="mobile-main-nav" aria-label="Navegação móvel" class="mobile-main-nav md:hidden">
+      <button type="button" data-route="home">Início</button>
+      <button type="button" data-scroll="categorias">Coleções</button>
+      <button type="button" data-scroll="catalogo">Catálogo</button>
+      <button type="button" data-scroll="sobre">Sobre</button>
+    </nav>
 
     <main class="flex-1">
       <section id="page-home" data-page="home" class="min-h-screen"><!-- Seção Hero Editorial -->
