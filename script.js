@@ -582,6 +582,7 @@ function addProductToCart(slug, size, fallback = {}) {
 
   const cart = getCart();
   cart.push({
+    slug,
     name: product.name,
     price: getFinalPrice(product),
     size,
@@ -589,16 +590,6 @@ function addProductToCart(slug, size, fallback = {}) {
     qty: 1
   });
   saveCart(cart);
-
-  const inventory = adminCatalog.inventory[slug];
-  if (inventory) {
-    inventory.sizeStock = normalizeSizeStock(inventory.sizeStock, inventory.stock);
-    inventory.sizeStock[size] = Math.max(0, Number(inventory.sizeStock[size] || 0) - 1);
-    inventory.stock = PRODUCT_SIZES.reduce((sum, itemSize) => sum + inventory.sizeStock[itemSize], 0);
-    product.sizeStock = { ...inventory.sizeStock };
-    product.stock = inventory.stock;
-    saveSupabaseProduct(product, true).catch((error) => console.error(error));
-  }
 
   saveAdminCatalog();
   updateBagCount();
@@ -758,16 +749,8 @@ document.getElementById("detail-add-btn")?.addEventListener("click", () => {
   const product = PRODUCTS[currentProductSlug];
   if (getSizeStock(currentProductSlug, selectedDetailSize) <= 0) return;
   const cart = getCart();
-  cart.push({ name: product.name, price: getFinalPrice(product), size: selectedDetailSize, img: product.img, qty: 1 });
+  cart.push({ slug: currentProductSlug, name: product.name, price: getFinalPrice(product), size: selectedDetailSize, img: product.img, qty: 1 });
   saveCart(cart);
-  const inventory = adminCatalog.inventory[currentProductSlug];
-  inventory.sizeStock = normalizeSizeStock(inventory?.sizeStock, inventory?.stock);
-  inventory.sizeStock[selectedDetailSize] -= 1;
-  inventory.stock = PRODUCT_SIZES.reduce((sum, size) => sum + inventory.sizeStock[size], 0);
-  product.sizeStock = inventory.sizeStock;
-  product.stock = inventory.stock;
-  saveSupabaseProduct(product, true).catch((error) => console.error(error));
-  saveAdminCatalog();
   updateBagCount();
   navigate("cart");
 });
@@ -831,7 +814,12 @@ function renderCart() {
 
   list.querySelectorAll("[data-inc]").forEach((button) => {
     button.addEventListener("click", () => {
-      cart[Number(button.dataset.inc)].qty = (cart[Number(button.dataset.inc)].qty || 1) + 1;
+      const index = Number(button.dataset.inc);
+      const item = cart[index];
+      const slug = item.slug || Object.keys(PRODUCTS).find((itemSlug) => PRODUCTS[itemSlug].name === item.name);
+      const available = slug ? getSizeStock(slug, item.size) : Infinity;
+      if ((item.qty || 1) >= available) return;
+      item.qty = (item.qty || 1) + 1;
       saveCart(cart);
       renderCart();
     });
@@ -899,6 +887,26 @@ document.getElementById("checkout-whatsapp")?.addEventListener("click", async ()
 
   const subtotal = cart.reduce((sum, item) => sum + item.price * (item.qty || 1), 0);
   const { data: userData } = await supabaseClient.auth.getUser();
+  const localOrderId = "local-" + Date.now().toString(36);
+  const localOrder = {
+    id: localOrderId,
+    created_at: new Date().toISOString(),
+    status: "awaiting_whatsapp",
+    subtotal,
+    total: subtotal,
+    delivery_address: deliveryAddress,
+    items: cart.map((item) => ({
+      slug: item.slug || Object.keys(PRODUCTS).find((slug) => PRODUCTS[slug].name === item.name) || null,
+      name: item.name,
+      size: item.size,
+      quantity: item.qty || 1,
+      unit_price: item.price
+    }))
+  };
+  const localOrders = JSON.parse(localStorage.getItem("ld_local_orders") || "[]");
+  localOrders.unshift(localOrder);
+  localStorage.setItem("ld_local_orders", JSON.stringify(localOrders));
+
   if (userData?.user) {
     await supabaseClient.from("profiles").upsert({
       id: userData.user.id,
@@ -907,30 +915,42 @@ document.getElementById("checkout-whatsapp")?.addEventListener("click", async ()
       phone: customerPhone,
       delivery_address: deliveryAddress
     });
+  }
 
-    const { data: order, error: orderError } = await supabaseClient
-      .from("orders")
-      .insert({
-        user_id: userData.user.id,
-        status: "awaiting_whatsapp",
-        subtotal,
-        shipping: 0,
-        total: subtotal,
-        delivery_address: deliveryAddress
-      })
-      .select("id")
-      .single();
+  const orderPayload = {
+    status: "awaiting_whatsapp",
+    subtotal,
+    shipping: 0,
+    total: subtotal,
+    delivery_address: deliveryAddress
+  };
+  if (userData?.user) orderPayload.user_id = userData.user.id;
 
-    if (!orderError && order) {
-      const items = cart.map((item) => ({
-        order_id: order.id,
-        product_id: null,
-        quantity: item.qty || 1,
-        size: item.size || "P",
-        unit_price: item.price
-      }));
-      await supabaseClient.from("order_items").insert(items);
+  const { data: order, error: orderError } = await supabaseClient
+    .from("orders")
+    .insert(orderPayload)
+    .select("id")
+    .single();
+
+  if (!orderError && order) {
+    const localOrders = JSON.parse(localStorage.getItem("ld_local_orders") || "[]");
+    const localOrderIndex = localOrders.findIndex((storedOrder) => storedOrder.id === localOrderId);
+    if (localOrderIndex >= 0) {
+      localOrders[localOrderIndex].supabase_id = order.id;
+      localOrders[localOrderIndex].id = order.id;
+      localOrders[localOrderIndex].status = "awaiting_whatsapp";
+      localStorage.setItem("ld_local_orders", JSON.stringify(localOrders));
     }
+    const items = cart.map((item) => ({
+      order_id: order.id,
+      product_id: null,
+      quantity: item.qty || 1,
+      size: item.size || "P",
+      unit_price: item.price
+    }));
+    await supabaseClient.from("order_items").insert(items);
+  } else if (orderError) {
+    console.error("Não foi possível registrar o pedido no banco:", orderError.message);
   }
 
   const message =
@@ -954,6 +974,177 @@ document.getElementById("checkout-whatsapp")?.addEventListener("click", async ()
 
   window.open("https://wa.me/5585996706483?text=" + encodeURIComponent(message), "_blank", "noopener,noreferrer");
 });
+
+const LOCAL_ORDERS_KEY = "ld_local_orders";
+
+function getLocalOrders() {
+  try {
+    return JSON.parse(localStorage.getItem(LOCAL_ORDERS_KEY) || "[]");
+  } catch {
+    return [];
+  }
+}
+
+function saveLocalOrderStatus(orderId, status) {
+  const orders = getLocalOrders();
+  const order = orders.find((item) => item.id === orderId || item.supabase_id === orderId);
+  if (!order) return;
+  order.status = status;
+  localStorage.setItem(LOCAL_ORDERS_KEY, JSON.stringify(orders));
+}
+
+async function loadAdminOrders() {
+  const list = document.getElementById("admin-orders-list");
+  if (!list) return;
+
+  list.innerHTML =
+    '<p class="font-body text-body-md text-on-surface-variant">Carregando pedidos...</p>';
+
+  const { data: remoteOrders, error } = await supabaseClient
+    .from("orders")
+    .select("*")
+    .order("created_at", { ascending: false });
+
+  if (error) console.error("Erro ao carregar pedidos:", error.message);
+
+  const localOrders = getLocalOrders();
+  const merged = new Map();
+
+  (remoteOrders || []).forEach((order) => {
+    const local = localOrders.find((item) => item.supabase_id === order.id || item.id === order.id);
+    merged.set(order.id, {
+      ...order,
+      items: local?.items || [],
+      delivery_address: order.delivery_address || local?.delivery_address || {}
+    });
+  });
+  localOrders.forEach((order) => {
+    if (!merged.has(order.id) && !merged.has(order.supabase_id)) {
+      merged.set(order.id, order);
+    }
+  });
+
+  const orders = [...merged.values()].sort((a, b) =>
+    String(b.created_at || "").localeCompare(String(a.created_at || ""))
+  );
+
+  if (!orders.length) {
+    list.innerHTML =
+      '<div class="p-gutter-xl border border-outline-variant rounded-lg text-center font-body text-body-md text-on-surface-variant">Nenhum pedido registrado.</div>';
+    return;
+  }
+
+  list.innerHTML = orders.map((order) => {
+    const address = order.delivery_address || {};
+    const status = order.status || "awaiting_whatsapp";
+    const statusLabel = status === "completed"
+      ? "Venda concluída"
+      : status === "cancelled"
+        ? "Pedido encerrado"
+        : "Aguardando confirmação";
+    const statusClass = status === "completed"
+      ? "bg-gold-soft text-secondary"
+      : status === "cancelled"
+        ? "bg-surface-container text-on-surface-variant"
+        : "bg-pink-soft text-primary";
+    const items = (order.items || []).map((item) =>
+      '<li>' + (item.quantity || 1) + 'x ' + item.name +
+      ' — tamanho ' + item.size + ' — ' + formatBRL(Number(item.unit_price || item.price || 0) * (item.quantity || 1)) + '</li>'
+    ).join("");
+    const pendingActions = status === "awaiting_whatsapp" || status === "pending"
+      ? '<div class="flex flex-wrap gap-gutter-sm">' +
+        '<button type="button" data-order-complete="' + String(order.id).replace(/"/g, "&quot;") + '" class="px-gutter-md py-2.5 rounded-full bg-primary text-on-primary font-label text-label-sm">Confirmar venda concluída</button>' +
+        '<button type="button" data-order-cancel="' + String(order.id).replace(/"/g, "&quot;") + '" class="px-gutter-md py-2.5 rounded-full border border-outline-variant text-on-surface font-label text-label-sm">Encerrar pedido</button>' +
+        '</div>'
+      : "";
+
+    return (
+      '<article class="rounded-lg border border-outline-variant p-gutter-md flex flex-col gap-gutter-md" data-order-id="' + String(order.id).replace(/"/g, "&quot;") + '">' +
+      '<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-sm">' +
+      '<div><strong class="font-title text-title-md text-on-surface">Pedido #' + String(order.id).slice(0, 8).toUpperCase() + '</strong>' +
+      '<p class="font-body text-body-md text-on-surface-variant">' + (order.created_at ? new Date(order.created_at).toLocaleString("pt-BR") : "") + '</p></div>' +
+      '<span class="px-gutter-sm py-1 rounded-full font-label text-label-sm ' + statusClass + '">' + statusLabel + '</span></div>' +
+      '<div class="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">' +
+      '<div><p class="font-label text-label-sm text-on-surface mb-gutter-xs">Produtos</p><ul class="font-body text-body-md text-on-surface-variant list-disc pl-gutter-lg">' +
+      (items || "<li>Detalhes disponíveis no WhatsApp</li>") + '</ul></div>' +
+      '<div><p class="font-label text-label-sm text-on-surface mb-gutter-xs">Cliente</p>' +
+      '<p class="font-body text-body-md text-on-surface-variant">' + (address.name || "Não informado") + '<br>' +
+      (address.phone || "Telefone não informado") + '<br>' +
+      (address.address ? address.address + ", " + (address.number || "") : "") +
+      (address.neighborhood ? "<br>" + address.neighborhood : "") +
+      (address.city ? " - " + address.city + "/" + (address.state || "") : "") +
+      (address.cep ? "<br>CEP " + address.cep : "") + '</p></div></div>' +
+      pendingActions + '</article>'
+    );
+  }).join("");
+
+  list.querySelectorAll("[data-order-complete]").forEach((button) => {
+    button.addEventListener("click", () => finalizeAdminOrder(button.dataset.orderComplete, "completed"));
+  });
+  list.querySelectorAll("[data-order-cancel]").forEach((button) => {
+    button.addEventListener("click", () => finalizeAdminOrder(button.dataset.orderCancel, "cancelled"));
+  });
+}
+
+async function finalizeAdminOrder(orderId, status) {
+  const localOrder = getLocalOrders().find((item) =>
+    item.id === orderId || item.supabase_id === orderId
+  );
+  if (status === "completed" && localOrder?.status !== "completed") {
+    for (const item of localOrder?.items || []) {
+      const slug = item.slug || Object.keys(PRODUCTS).find((itemSlug) =>
+        PRODUCTS[itemSlug].name === item.name
+      );
+      if (!slug || !PRODUCTS[slug]) continue;
+      const quantity = Math.max(1, Number(item.quantity || 1));
+      const size = item.size;
+      const inventory = adminCatalog.inventory[slug];
+      if (!inventory) continue;
+      inventory.sizeStock = normalizeSizeStock(inventory.sizeStock, inventory.stock);
+      inventory.sizeStock[size] = Math.max(0, Number(inventory.sizeStock[size] || 0) - quantity);
+      inventory.stock = PRODUCT_SIZES.reduce((sum, itemSize) => sum + inventory.sizeStock[itemSize], 0);
+      PRODUCTS[slug].sizeStock = { ...inventory.sizeStock };
+      PRODUCTS[slug].stock = inventory.stock;
+      try {
+        await saveSupabaseProduct(PRODUCTS[slug], true);
+      } catch (error) {
+        console.error("Erro ao atualizar estoque:", error);
+      }
+    }
+  }
+
+  saveLocalOrderStatus(orderId, status);
+  if (!String(orderId).startsWith("local-")) {
+    const { error } = await supabaseClient
+      .from("orders")
+      .update({ status })
+      .eq("id", orderId);
+    if (error) console.error("Erro ao atualizar pedido:", error.message);
+  }
+
+  saveAdminCatalog();
+  await loadAdminOrders();
+  showSuccessModal(status === "completed"
+    ? "Venda concluída! O estoque dos produtos foi atualizado."
+    : "Pedido encerrado. Nenhuma unidade foi retirada do estoque.");
+}
+
+document.querySelectorAll("[data-admin-tab]").forEach((button) => {
+  button.addEventListener("click", () => {
+    const tab = button.dataset.adminTab;
+    document.getElementById("admin-products-panel").hidden = tab !== "products";
+    document.getElementById("admin-orders-panel").hidden = tab !== "orders";
+    document.querySelectorAll("[data-admin-tab]").forEach((tabButton) => {
+      const active = tabButton.dataset.adminTab === tab;
+      tabButton.className = active
+        ? "admin-tab px-gutter-lg py-2.5 rounded-full bg-primary text-on-primary font-label text-label-sm"
+        : "admin-tab px-gutter-lg py-2.5 rounded-full border border-outline-variant bg-surface-container-lowest text-on-surface font-label text-label-sm";
+    });
+    if (tab === "orders") loadAdminOrders();
+  });
+});
+
+document.getElementById("admin-orders-refresh")?.addEventListener("click", loadAdminOrders);
 
 // Troca entre login e cadastro e simulacao de envio do formulario
 function setAuthMode(mode) {

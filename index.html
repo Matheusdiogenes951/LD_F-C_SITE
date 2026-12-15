@@ -774,7 +774,13 @@
             </div>
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md mb-gutter-xl">
+            <nav class="flex flex-wrap gap-gutter-sm mb-gutter-xl" aria-label="Seções da administração">
+              <button type="button" data-admin-tab="products" class="admin-tab px-gutter-lg py-2.5 rounded-full bg-primary text-on-primary font-label text-label-sm">Produtos</button>
+              <button type="button" data-admin-tab="orders" class="admin-tab px-gutter-lg py-2.5 rounded-full border border-outline-variant bg-surface-container-lowest text-on-surface font-label text-label-sm">Pedidos</button>
+            </nav>
+
+            <div id="admin-products-panel">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md mb-gutter-xl">
             <div class="admin-stat"><span class="admin-stat-label">Produtos ativos</span><strong id="admin-active-count">0</strong></div>
             <div class="admin-stat"><span class="admin-stat-label">Unidades em estoque</span><strong id="admin-stock-count">0</strong></div>
             <div class="admin-stat"><span class="admin-stat-label">Produtos personalizados</span><strong id="admin-custom-count">0</strong></div>
@@ -862,6 +868,18 @@
               <div id="admin-inventory" class="flex flex-col gap-gutter-md"></div>
             </section>
           </div>
+          </div>
+
+          <section id="admin-orders-panel" hidden class="bg-surface-container-lowest rounded-xl border border-gold-accent p-gutter-lg">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md mb-gutter-lg">
+              <div>
+                <h2 class="font-headline text-headline-md text-on-surface">Pedidos</h2>
+                <p class="font-body text-body-md text-on-surface-variant">Confirme somente quando a venda tiver sido concluída no WhatsApp.</p>
+              </div>
+              <button id="admin-orders-refresh" type="button" class="px-gutter-md py-2 rounded-full border border-outline-variant text-on-surface font-label text-label-sm">Atualizar pedidos</button>
+            </div>
+            <div id="admin-orders-list" class="flex flex-col gap-gutter-md"></div>
+          </section>
         </div>
       </section>
     </main>
