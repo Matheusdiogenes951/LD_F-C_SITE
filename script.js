@@ -976,6 +976,7 @@ document.getElementById("checkout-whatsapp")?.addEventListener("click", async ()
 });
 
 const LOCAL_ORDERS_KEY = "ld_local_orders";
+const LOCAL_ORDER_STATUSES_KEY = "ld_local_order_statuses";
 
 function getLocalOrders() {
   try {
@@ -985,12 +986,26 @@ function getLocalOrders() {
   }
 }
 
+function getLocalOrderStatuses() {
+  try {
+    return JSON.parse(localStorage.getItem(LOCAL_ORDER_STATUSES_KEY) || "{}");
+  } catch {
+    return {};
+  }
+}
+
 function saveLocalOrderStatus(orderId, status) {
   const orders = getLocalOrders();
   const order = orders.find((item) => item.id === orderId || item.supabase_id === orderId);
-  if (!order) return;
-  order.status = status;
-  localStorage.setItem(LOCAL_ORDERS_KEY, JSON.stringify(orders));
+  if (order) {
+    order.status = status;
+    localStorage.setItem(LOCAL_ORDERS_KEY, JSON.stringify(orders));
+  }
+
+  const statuses = getLocalOrderStatuses();
+  statuses[String(orderId)] = status;
+  if (order?.supabase_id) statuses[String(order.supabase_id)] = status;
+  localStorage.setItem(LOCAL_ORDER_STATUSES_KEY, JSON.stringify(statuses));
 }
 
 async function loadAdminOrders() {
@@ -1008,19 +1023,28 @@ async function loadAdminOrders() {
   if (error) console.error("Erro ao carregar pedidos:", error.message);
 
   const localOrders = getLocalOrders();
+  const localStatuses = getLocalOrderStatuses();
   const merged = new Map();
 
   (remoteOrders || []).forEach((order) => {
     const local = localOrders.find((item) => item.supabase_id === order.id || item.id === order.id);
+    const effectiveStatus = localStatuses[String(order.id)] ||
+      local?.status ||
+      order.status ||
+      "awaiting_whatsapp";
     merged.set(order.id, {
       ...order,
+      status: effectiveStatus,
       items: local?.items || [],
       delivery_address: order.delivery_address || local?.delivery_address || {}
     });
   });
   localOrders.forEach((order) => {
     if (!merged.has(order.id) && !merged.has(order.supabase_id)) {
-      merged.set(order.id, order);
+      merged.set(order.id, {
+        ...order,
+        status: localStatuses[String(order.id)] || localStatuses[String(order.supabase_id)] || order.status
+      });
     }
   });
 
@@ -1087,6 +1111,11 @@ async function loadAdminOrders() {
 }
 
 async function finalizeAdminOrder(orderId, status) {
+  if (!orderId) {
+    showSuccessModal("Não foi possível identificar o pedido.");
+    return;
+  }
+
   const localOrder = getLocalOrders().find((item) =>
     item.id === orderId || item.supabase_id === orderId
   );
