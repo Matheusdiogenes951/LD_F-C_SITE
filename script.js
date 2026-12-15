@@ -940,7 +940,7 @@ document.getElementById("checkout-whatsapp")?.addEventListener("click", async ()
     lines.join("\n\n") +
     "\n\n💵 *RESUMO DO PEDIDO*\n" +
     "Subtotal: " + formatBRL(subtotal) +
-    "\n🚚 Frete: A combinar" +
+    "\n🚚 Frete: a combinar com a loja pelo WhatsApp" +
     "\n🧾 Total dos produtos: " + formatBRL(subtotal) +
     "\n\n📍 *DADOS PARA ENTREGA*\n" +
     "👤 Nome: " + customerName +

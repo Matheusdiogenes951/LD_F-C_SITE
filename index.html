@@ -4,6 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>LD Fitness &amp; Cheirosa</title>
+  <link rel="icon" type="image/jpeg" href="assets/ld-fitness-cheirosa-logo.jpg">
+  <link rel="apple-touch-icon" href="assets/ld-fitness-cheirosa-logo.jpg">
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
   <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
   globalThis.tailwind = globalThis.tailwind || {};
@@ -43,7 +45,7 @@
 <body class="bg-surface text-on-surface font-body antialiased">
   <div class="min-h-[1024px] flex flex-col">
     <div class="bg-primary border-b border-gold-accent py-gutter-xs px-gutter-md text-center">
-      <p class="font-label text-label-sm text-on-primary">Enviamos para todo o Brasil • Atendimento exclusivo via Instagram @ld_fitness_cheirosa</p>
+      <p class="font-label text-label-sm text-on-primary">Enviamos para todo o Brasil • @ld_fitness_cheirosa</p>
     </div>
 
     <header class="site-header sticky top-0 z-30 bg-surface-container-lowest border-b border-gold-accent">
@@ -570,6 +572,11 @@
             </button>
           </div>
 
+          <p class="flex items-start gap-gutter-xs font-body text-body-md text-on-surface-variant border-t border-outline-variant pt-gutter-md">
+            <span class="material-symbols-outlined text-secondary text-[18px] shrink-0" aria-hidden="true">local_shipping</span>
+            <span>Frete combinado com a loja pelo WhatsApp no fechamento do pedido.</span>
+          </p>
+
           <!-- Especificações do Tecido -->
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md pt-gutter-md border-t border-outline-variant">
             <div class="flex items-start gap-gutter-sm">
@@ -626,6 +633,9 @@
               <span class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">Frete</span>
               <span class="font-mono text-mono-sm text-secondary tabular-nums" data-design-text-token="mono-sm">A combinar</span>
             </div>
+            <p class="font-body text-body-md text-on-surface-variant">
+              Frete combinado com a loja pelo WhatsApp.
+            </p>
             <div class="flex items-center justify-between border-t border-outline-variant pt-gutter-md mt-gutter-xs">
               <span class="font-title text-title-lg text-on-surface" data-design-text-token="title-lg">Total</span>
               <span id="summary-total" class="font-headline text-headline-md text-primary tabular-nums" data-design-text-token="headline-md">R$ 469,80</span>
@@ -672,7 +682,7 @@
           </button>
 
           <p class="font-body text-body-md text-on-surface-variant text-center" data-design-text-token="body-md">
-            Atendimento direto e seguro pelo nosso Instagram oficial.
+            Ao finalizar, você será direcionada ao WhatsApp para combinar o frete com a loja.
           </p>
         </aside>
 
