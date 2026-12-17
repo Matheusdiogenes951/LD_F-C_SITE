@@ -11,7 +11,6 @@ let homeLookUploadedImage = "";
 const ADMIN_EMAILS = [
   "mathuesdiorgines26@gmail.com",
   "sofiamatheusdiogenes@gmail.com",
-  "sofiamatheusdiogenes"
 ];
 
 // Navegacao entre as telas da loja
