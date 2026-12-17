@@ -529,6 +529,7 @@ function renderProduct(slug = "conjunto-aurora") {
     const size = button.dataset.size;
     const stock = getSizeStock(currentProductSlug, size);
     button.disabled = stock <= 0;
+    button.setAttribute("aria-pressed", active ? "true" : "false");
     button.className = active
       ? "detail-size-btn px-gutter-md py-2 rounded-sm bg-primary text-on-primary font-mono text-mono-sm"
       : "detail-size-btn px-gutter-md py-2 rounded-sm bg-surface-container-low text-on-surface-variant font-mono text-mono-sm hover:bg-pink-soft";
@@ -731,6 +732,7 @@ document.querySelectorAll(".detail-size-btn").forEach((button) => {
   button.addEventListener("click", () => {
     selectedDetailSize = button.dataset.size;
     document.querySelectorAll(".detail-size-btn").forEach((item) => {
+      item.setAttribute("aria-pressed", item === button ? "true" : "false");
       item.className = "detail-size-btn px-gutter-md py-2 rounded-sm bg-surface-container-low text-on-surface-variant font-mono text-mono-sm hover:bg-pink-soft";
     });
     button.className = "detail-size-btn px-gutter-md py-2 rounded-sm bg-primary text-on-primary font-mono text-mono-sm";
