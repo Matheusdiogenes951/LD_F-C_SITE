@@ -2,11 +2,7 @@ const SUPABASE_URL = "https://tuyybzyeuwterpdxlieq.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_lkpdaeB0f_ndbhb_xye6Eg_EZBnQj6K";
 const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 const PRODUCT_SIZES = ["P", "M", "G", "GG"];
-let homeLookConfig = {
-  slug: "conjunto-aurora",
-  name: "Conjunto Aurora Rosa",
-  image: ""
-};
+let homeLookConfig = { slug: "", name: "", image: "" };
 let homeLookUploadedImage = "";
 const ADMIN_EMAILS = [
   "mathuesdiorgines26@gmail.com",
@@ -22,7 +18,7 @@ const pages = {
   admin: document.getElementById("page-admin")
 };
 let authReturnRoute = "home";
-let authReturnSlug = "conjunto-aurora";
+let authReturnSlug = "";
 
 let adminAccessVerified = false;
 let adminAccessPromise = null;
@@ -62,6 +58,10 @@ async function verifyAdminAccess() {
 }
 
 async function navigate(route, options = {}) {
+  if (route === "product" && !PRODUCTS[options.slug]) {
+    route = "home";
+  }
+
   if (route === "admin" && !(await verifyAdminAccess())) {
     route = "auth";
     history.replaceState(null, "", "#auth");
@@ -78,7 +78,7 @@ async function navigate(route, options = {}) {
       authReturnRoute = "cart";
     } else if (pages.product && !pages.product.hidden) {
       authReturnRoute = "product";
-      authReturnSlug = "conjunto-aurora";
+      authReturnSlug = "";
     }
     pages.auth.hidden = false;
     document.body.classList.add("modal-open");
@@ -104,7 +104,7 @@ async function navigate(route, options = {}) {
   }
 
   const hash = route === "product"
-    ? "#produto/" + encodeURIComponent(options.slug || "conjunto-aurora")
+    ? "#produto/" + encodeURIComponent(options.slug)
     : "#" + route;
 
   if (location.hash !== hash) {
@@ -149,63 +149,16 @@ document.querySelectorAll("[data-scroll]").forEach((button) => {
 
 window.addEventListener("popstate", routeFromHash);
 
-// Produtos disponiveis e dados usados na pagina de detalhes
-const PRODUCTS = {
-  "conjunto-aurora": {
-    name: "Conjunto Aurora Rosa",
-    category: "Conjuntos Fitness",
-    subtitle: "Rosa Blush • Poliamida dupla face com toque macio",
-    price: 219.90,
-    badge: "Mais Vendido",
-    img: "https://lh3.googleusercontent.com/aida/ALJJyrCE7pS4nx2U0qAeaSFMTv579SpHr3-D8CB0OL87OyXuQi7HV8X3fd6PsX198UuaFVKOpEF51hjbKIGP-DgBSaDuMCOFeqwwaNSBw0tD5X0jlX5XOSAPFhhekAzokp62pISO4-8Bfmpck4bZEka3UTLLSaUQ-ec-qjv24TSjXFpXUuMVCjZO435Rn-RGt14ukt6UkgER_8fxteNJHQ4bw_GBh82m5iO_t-u5qbzcHci9sb93vf7fwRoUwg7VhyU",
-    desc: "Desenvolvido para treinos de alta intensidade sem abrir mão da feminilidade. Possui cós alto anatômico que modela a cintura, bojo removível no top e costura reforçada."
-  },
-  "macaquinho-perola": {
-    name: "Macaquinho Pérola Gold",
-    category: "Macaquinhos",
-    subtitle: "Branco Pérola • Zíper dourado frontal",
-    price: 249.90,
-    badge: "Edição Gold",
-    img: "https://lh3.googleusercontent.com/aida/ALJJyrDvDgBKxUP70i6ZFof88GqCeSpvlN8TMDIc2EQ7MNf7Iq8z1rNThwhOXiFjrNRsvTtNRjkR-8PCnOSioISUr78WgMdSLOLuzKqcCOgVHgl6poxIM1LoPizFvskFg4DsjkBX6PQPNYB-SaK4mA4xjrdy4kYYV_iNZ-2Dex1wCy0ZBTeaa7uPhn5tqnHXdqqwrJcYzjUHbaTy-h2Chn1USvPLXOVvoO-1vgkLquS_CG7TArgX3r58mFv3JH8kjfVrtQ",
-    desc: "Peça única esculpida em poliamida encorpada branco pérola, com forro interno completo para garantir zero transparência e zíper dourado funcional na frente."
-  },
-  "conjunto-champagne": {
-    name: "Conjunto Short Champagne",
-    category: "Conjuntos Fitness",
-    subtitle: "Rosa Antigo • Elástico personalizado dourado",
-    price: 189.90,
-    badge: "Destaque",
-    img: "https://lh3.googleusercontent.com/aida/ALJJyrD3-NuNqrAWajwNTv45JAVLQ3GOG_zXRqhPbkdZUBIkP8v1GjVJagyehG6o8xTT-0OrHEq4oZcnPaDRw4uk_hYF0-0fQACvsE8btzI5r4SXxeYyamyoIhF_7wRmhDdosPpkfdmOGYyATDR43r8cehIqAV5X6BQ2IFrn3iExCkJhcYXh7kkc4aMtr73p2ZdOVXFnSjOz7l3GjMRyLygQLbX8JGaCChZcNbNP0aUsZt3S8GXSaPTEJL_Nym0hGlhy",
-    desc: "Top de sustentação média-alta combinado com short cós alto que não enrola durante os exercícios."
-  },
-  "legging-essencial": {
-    name: "Legging Essencial Branca",
-    category: "Leggings",
-    subtitle: "Branco Neve • Cós anatômico alta compressão",
-    price: 149.90,
-    badge: "Essencial",
-    img: "https://lh3.googleusercontent.com/aida/ALJJyrBkLGVepxQ6iv4BEXoP9Na2W2vkRuaZ-kaFEgtazJE3wZbb9mcgkgco3Z-HFtwFnK-vcuGcGFQ_WwvGFJGaTQYQSIJs4itxeysbeKSMSbZX5Ik1CUsq4DYjqI2dNhfIP2s1EN8jhTVR8LKTdM5uW5LjCOy7Ihq97zaDUwIZn5ems_33ti5YnK93J9RUOiLH3135FgLmiGHaAor8AVurMg-ZI-M4qcBJSTMROHrhrptPOa4VBXVdaR0rl31kd4QeJA",
-    desc: "Legging branca com tecido duplo de alta compressão e proteção UV50+. Modelagem que empina o bumbum sem marcar."
-  },
-  "top-halter": {
-    name: "Top Halter Rosé",
-    category: "Tops & Blusas",
-    subtitle: "Rosa Intenso • Bojo removível e alças cruzadas",
-    price: 119.90,
-    badge: "Novidade",
-    img: "https://lh3.googleusercontent.com/aida/ALJJyrDnyzr5aTAR5ls65ruPXT7VcuAgokZm_U2OmBLYVMZGQn7oYNEBvXNcKqlZM2VBxVV-nMuiW4n0me5s6nhouJneMRYJny95ML_-9tLZ32hR44_2YL4WQhTg9Cgn4q67_3GNILj8hv1CI94LGeWLRvUoHMoIz071ASK9oufX0Fy1_CQ7RK1NQ-azWT2aTB_qfTnnBFFG6WhUv71_WwZLYVFpM0Nic2V4Hn_xNM6c_lzDTTzyaKCcbKlcjVeP",
-    desc: "Top com decote halter elegante, alças finas cruzadas nas costas e toque gelado respirável para máximo conforto térmico."
-  },
-  "conjunto-velvet": {
-    name: "Conjunto Jaqueta Velvet",
-    category: "Conjuntos Fitness",
-    subtitle: "Rosa Pastel • Canelado premium com zíper",
-    price: 269.90,
-    badge: "Coleção Outono",
-    img: "https://lh3.googleusercontent.com/aida/ALJJyrA-MROfvyIpQrMcSz1h4PLAVZQ9dKAGpMWi3xOPu28kN8PzFl8lUlL-AVncX0QCjFZu_bnnqRKdiX6HtJRVyYeDtgiBMKZAdE9BaVNkZsQ3AHaQbNBa-2Zd2n5zsU5h8Z_DcExwAV8mP-SwPNMBVDEPN8eVnicPZqE8AhIdaP35QJVPEmSGt-yhA-TelB4dmjU4iavh84HlviIrATbtsUJxtsf-bijTwhmsnGiM-aKuq3RM1j88CNFNCx-AbQ",
-    desc: "Jaqueta cropped canelada combinada com legging de cintura alta em rosa pastel."
-  }
-};
+// Produtos carregados do cadastro administrativo.
+const PRODUCTS = {};
+const LEGACY_SAMPLE_PRODUCT_SLUGS = new Set([
+  "conjunto-aurora",
+  "macaquinho-perola",
+  "conjunto-champagne",
+  "legging-essencial",
+  "top-halter",
+  "conjunto-velvet"
+]);
 
 // Configuracoes administrativas persistidas no navegador
 const ADMIN_STORAGE_KEY = "ld_admin_catalog";
@@ -270,10 +223,6 @@ async function loadSupabaseProducts() {
     return;
   }
 
-  const staticSlugs = new Set([
-    "conjunto-aurora", "macaquinho-perola", "conjunto-champagne",
-    "legging-essencial", "top-halter", "conjunto-velvet"
-  ]);
   adminCatalog = { inventory: {}, overrides: {}, custom: [], deleted: [] };
 
   // O painel administrativo deve representar exatamente o banco:
@@ -283,7 +232,7 @@ async function loadSupabaseProducts() {
   }
 
   (data || []).forEach((row) => {
-    if (!row.active) return;
+    if (!row.active || LEGACY_SAMPLE_PRODUCT_SLUGS.has(row.slug)) return;
     const product = {
       slug: row.slug,
       name: row.name,
@@ -299,13 +248,8 @@ async function loadSupabaseProducts() {
       sizeStock: normalizeSizeStock(row.size_stock, Number(row.stock || 0))
     };
 
-    const isDefault = staticSlugs.has(row.slug);
-    if (isDefault) {
-      Object.assign(PRODUCTS, { [row.slug]: product });
-    } else {
-      adminCatalog.custom.push(product);
-      PRODUCTS[row.slug] = product;
-    }
+    adminCatalog.custom.push(product);
+    PRODUCTS[row.slug] = product;
     const sizeStock = normalizeSizeStock(row.size_stock, Number(row.stock || 0));
     adminCatalog.inventory[row.slug] = {
       stock: PRODUCT_SIZES.reduce((sum, size) => sum + sizeStock[size], 0),
@@ -316,6 +260,7 @@ async function loadSupabaseProducts() {
 
   applyCatalogToVitrine();
   renderAdmin();
+  applyHomeLookConfig();
 }
 
 async function saveSupabaseProduct(product, active = true) {
@@ -370,8 +315,8 @@ async function loadHomeLookConfig() {
 
 function applyHomeLookConfig() {
   const product = PRODUCTS[homeLookConfig.slug];
-  const name = homeLookConfig.name || product?.name || "Produto em destaque";
-  const image = homeLookConfig.image || product?.img || "";
+  const name = product ? (homeLookConfig.name || product.name) : "";
+  const image = product ? (homeLookConfig.image || product.img || "") : "";
 
   const nameElement = document.getElementById("home-look-name");
   const imageElement = document.getElementById("home-look-image");
@@ -379,8 +324,9 @@ function applyHomeLookConfig() {
   const card = document.getElementById("home-look-card");
 
   if (nameElement) nameElement.textContent = name;
-  if (imageElement && image) {
-    imageElement.src = image;
+  if (imageElement) {
+    if (image) imageElement.src = image;
+    else imageElement.removeAttribute("src");
     imageElement.alt = name;
   }
   if (priceElement && product) {
@@ -390,15 +336,17 @@ function applyHomeLookConfig() {
       : formatBRL(product.price);
   }
   if (card) {
+    card.hidden = !product;
     card.onclick = () => navigate("product", { slug: homeLookConfig.slug });
+    card.closest(".lg\\:col-span-6")?.toggleAttribute("hidden", !product);
   }
 
   const nameInput = document.getElementById("admin-home-look-name");
   const slugInput = document.getElementById("admin-home-look-slug");
   const imageInput = document.getElementById("admin-home-look-image");
-  if (nameInput) nameInput.value = homeLookConfig.name || "";
-  if (slugInput) slugInput.value = homeLookConfig.slug;
-  if (imageInput) imageInput.value = homeLookConfig.image || "";
+  if (nameInput) nameInput.value = product ? (homeLookConfig.name || "") : "";
+  if (slugInput) slugInput.value = product ? homeLookConfig.slug : "";
+  if (imageInput) imageInput.value = product ? (homeLookConfig.image || "") : "";
 }
 
 async function saveHomeLookConfig() {
@@ -411,6 +359,9 @@ async function saveHomeLookConfig() {
     image: homeLookUploadedImage || imageInput.value.trim()
   };
 
+  if (!PRODUCTS[config.slug]) {
+    throw new Error("Selecione um produto cadastrado.");
+  }
   if (!config.name) return;
   homeLookConfig = config;
   localStorage.setItem("ld_home_look", JSON.stringify(config));
@@ -481,12 +432,13 @@ function getPriceMarkup(product) {
   );
 }
 
-let currentProductSlug = "conjunto-aurora";
+let currentProductSlug = "";
 let selectedDetailSize = "P";
 
 // Renderiza os dados da pagina de detalhes conforme o produto selecionado
-function renderProduct(slug = "conjunto-aurora") {
-  currentProductSlug = PRODUCTS[slug] ? slug : "conjunto-aurora";
+function renderProduct(slug) {
+  if (!PRODUCTS[slug]) return;
+  currentProductSlug = slug;
   const product = PRODUCTS[currentProductSlug];
   selectedDetailSize = PRODUCT_SIZES.find((size) => getSizeStock(currentProductSlug, size) > 0) || "P";
 
@@ -607,8 +559,7 @@ document.addEventListener("click", (event) => {
   const card = addButton.closest("[data-product-card]");
   if (!card) return;
 
-  const name = card.dataset.name || "";
-  const slug = card.dataset.slug || SLUG_MAP[name];
+  const slug = card.dataset.slug;
   if (!slug) return;
 
   const activeSize = card.querySelector(".size-btn.bg-primary[data-size]")
@@ -623,18 +574,9 @@ document.addEventListener("click", (event) => {
 }, true);
 
 // Interacoes da vitrine: detalhes, tamanhos, favoritos, filtro e carrinho
-const SLUG_MAP = {
-  "Conjunto Aurora Rosa": "conjunto-aurora",
-  "Macaquinho Pérola Gold": "macaquinho-perola",
-  "Conjunto Short Champagne": "conjunto-champagne",
-  "Legging Essencial Branca": "legging-essencial",
-  "Top Halter Rosé": "top-halter",
-  "Conjunto Jaqueta Velvet": "conjunto-velvet"
-};
-
 document.querySelectorAll("[data-product-card]").forEach((card) => {
-  const name = card.dataset.name;
-  const slug = SLUG_MAP[name] || "conjunto-aurora";
+  const slug = card.dataset.slug;
+  if (!slug || !PRODUCTS[slug]) return;
   let selectedSize = PRODUCT_SIZES.find((size) => getSizeStock(slug, size) > 0) || "P";
   card.dataset.selectedSize = selectedSize;
   card.dataset.audience = "Feminino";
@@ -1367,8 +1309,7 @@ function applyCatalogToVitrine() {
   if (!grid) return;
 
   document.querySelectorAll("[data-product-card]").forEach((card) => {
-    const name = card.dataset.name;
-    const slug = card.dataset.slug || SLUG_MAP[name];
+    const slug = card.dataset.slug;
     if (!slug) return;
     card.dataset.slug = slug;
     if (adminCatalog.deleted.includes(slug) || !PRODUCTS[slug]) {
@@ -1460,6 +1401,7 @@ function applyCatalogToVitrine() {
     });
   });
 
+  applyFilter();
   updateFilterCount();
 }
 
@@ -1467,7 +1409,9 @@ function updateFilterCount() {
   const countChip = document.querySelector('[data-filter="Todos"]');
   if (!countChip) return;
   const activeCount = Object.keys(PRODUCTS).filter((slug) => !adminCatalog.inventory[slug]?.removed).length;
-  countChip.innerHTML = '<span>Todos (' + activeCount + ')</span>';
+  countChip.querySelector("span").textContent = "Todos (" + activeCount + ")";
+  const emptyMessage = document.getElementById("catalog-empty");
+  if (emptyMessage) emptyMessage.hidden = activeCount > 0;
 }
 
 let selectedPhotoData = "";
@@ -1811,8 +1755,7 @@ window.addEventListener("keydown", (event) => {
 updateBagCount();
 applyCatalogToVitrine();
 renderAdmin();
-routeFromHash();
-loadSupabaseProducts();
+loadSupabaseProducts().then(routeFromHash);
 loadHomeLookConfig();
 
 supabaseClient.auth.onAuthStateChange((_event, session) => {
