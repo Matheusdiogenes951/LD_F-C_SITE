@@ -311,7 +311,6 @@
               Conjuntos Fitness
             </span>
             <h1 id="detail-name" class="font-headline text-headline-lg-mobile md:text-headline-lg text-on-surface" data-design-text-token="headline-lg"></h1>
-            <p id="detail-subtitle" class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md"></p>
             <div class="flex items-baseline gap-gutter-md pt-gutter-sm">
               <span id="detail-old-price" hidden class="font-mono text-mono-sm text-on-surface-variant line-through tabular-nums"></span>
               <span id="detail-price" class="font-headline text-headline-md text-primary tabular-nums" data-design-text-token="headline-md"></span>
@@ -320,7 +319,7 @@
             </div>
           </div>
 
-          <p id="detail-desc" class="font-body text-body-lg text-on-surface-variant text-pretty" data-design-text-token="body-lg"></p>
+          <div id="detail-desc" class="product-description font-body text-body-lg text-on-surface-variant" data-design-text-token="body-lg"></div>
 
           <!-- Seletor de Tamanho -->
           <div class="flex flex-col gap-gutter-sm">
@@ -630,7 +629,18 @@
                 </label>
                 <label class="admin-field">URL da foto<input id="admin-photo-url" type="url" placeholder="https://..."></label>
                 <div id="admin-photo-preview" class="admin-photo-preview hidden"></div>
-                <label class="admin-field">Descrição<textarea id="admin-description" rows="3" placeholder="Detalhes do tecido, modelagem e benefícios"></textarea></label>
+                <div class="admin-field">
+                  <span>Descrição do produto</span>
+                  <div class="description-toolbar" role="toolbar" aria-label="Formatação da descrição">
+                    <button type="button" data-description-format="bold" aria-label="Negrito"><strong>N</strong></button>
+                    <button type="button" data-description-format="italic" aria-label="Itálico"><em>I</em></button>
+                    <button type="button" data-description-format="underline" aria-label="Sublinhado"><u>S</u></button>
+                    <button type="button" data-description-format="insertUnorderedList" aria-label="Lista com marcadores">• Lista</button>
+                    <button type="button" data-description-format="insertOrderedList" aria-label="Lista numerada">1. Lista</button>
+                  </div>
+                  <div id="admin-description" class="description-editor" contenteditable="true" role="textbox" aria-multiline="true" data-placeholder="Detalhes do tecido, modelagem e benefícios"></div>
+                  <span class="font-body text-body-md text-on-surface-variant">Use os botões para formatar. A descrição aparece na página do produto.</span>
+                </div>
                 <p id="admin-feedback" hidden class="p-gutter-sm rounded-md bg-gold-soft border border-gold-accent text-secondary font-body text-body-md"></p>
                 <button type="submit" class="w-full px-gutter-lg py-3 rounded-full bg-primary text-on-primary font-label text-label-lg hover:bg-primary-container">
                   Publicar na vitrine

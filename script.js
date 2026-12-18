@@ -238,7 +238,7 @@ async function loadSupabaseProducts() {
       name: row.name,
       category: row.category,
       audience: row.audience || "Feminino",
-      subtitle: row.subtitle || row.description || row.category,
+      subtitle: row.subtitle || row.category,
       price: Number(row.price),
       badge: row.badge || "Novo",
       img: row.image_url || "https://placehold.co/600x800/FFECEF/A12056?text=LD+Fitness",
@@ -432,6 +432,35 @@ function getPriceMarkup(product) {
   );
 }
 
+const DESCRIPTION_TAGS = new Set(["B", "STRONG", "I", "EM", "U", "P", "DIV", "BR", "UL", "OL", "LI"]);
+
+function sanitizeDescription(value) {
+  const source = String(value || "");
+  const parsed = new DOMParser().parseFromString(source, "text/html");
+  const cleanChildren = (parent) => {
+    [...parent.childNodes].forEach((node) => {
+      if (node.nodeType === Node.TEXT_NODE) return;
+      if (node.nodeType !== Node.ELEMENT_NODE) {
+        node.remove();
+        return;
+      }
+      cleanChildren(node);
+      if (!DESCRIPTION_TAGS.has(node.tagName)) {
+        node.replaceWith(...node.childNodes);
+        return;
+      }
+      [...node.attributes].forEach((attribute) => node.removeAttribute(attribute.name));
+    });
+  };
+  cleanChildren(parsed.body);
+  return parsed.body.innerHTML;
+}
+
+function getDescriptionHTML(editor) {
+  if (!editor) return "";
+  return sanitizeDescription(editor.innerHTML).trim();
+}
+
 let currentProductSlug = "";
 let selectedDetailSize = "P";
 
@@ -446,10 +475,8 @@ function renderProduct(slug) {
     "detail-img": product.img,
     "detail-category": product.category,
     "detail-name": product.name,
-    "detail-subtitle": product.subtitle,
     "detail-price": formatBRL(getFinalPrice(product)),
     "detail-installment": "ou 3x de " + formatBRL(getFinalPrice(product) / 3) + " sem juros",
-    "detail-desc": product.desc,
     "detail-badge": product.badge
   };
 
@@ -463,6 +490,14 @@ function renderProduct(slug) {
       element.textContent = value;
     }
   });
+
+  const description = document.getElementById("detail-desc");
+  if (description) {
+    const safeHTML = sanitizeDescription(product.desc || "");
+    // Older products stored plain text; retain their line breaks when displayed.
+    description.innerHTML = safeHTML.includes("<") ? safeHTML : safeHTML.replace(/\r?\n/g, "<br>");
+    description.hidden = !description.textContent.trim();
+  }
 
   const percent = getDiscountPercent(product);
   const oldPrice = document.getElementById("detail-old-price");
@@ -1330,7 +1365,6 @@ function applyCatalogToVitrine() {
 
     const image = card.querySelector("img");
     const title = card.querySelector("h3");
-    const subtitle = card.querySelector("header p");
     const price = card.querySelector("header > span");
     const addButton = card.querySelector("[data-add-bag]");
 
@@ -1339,7 +1373,6 @@ function applyCatalogToVitrine() {
       image.alt = product.name;
     }
     if (title) title.textContent = product.name;
-    if (subtitle) subtitle.textContent = product.subtitle;
     if (price) price.innerHTML = getPriceMarkup(product).replace("font-mono text-mono-sm text-primary whitespace-nowrap", "font-mono text-mono-sm text-primary tabular-nums whitespace-nowrap");
     if (addButton) {
       addButton.disabled = inventory.stock <= 0;
@@ -1368,7 +1401,7 @@ function applyCatalogToVitrine() {
     card.innerHTML =
       '<div class="flex flex-col gap-gutter-sm">' +
       '<div class="relative aspect-[3/4] rounded-md bg-pink-soft overflow-hidden"><img src="' + product.img + '" alt="' + product.name + '" class="w-full h-full object-cover"><span class="absolute top-3 left-3 px-gutter-sm py-1 rounded-full bg-pink-soft border border-gold-accent text-secondary font-label text-label-sm">Novo</span></div>' +
-      '<header class="flex items-start justify-between gap-gutter-sm pt-gutter-xs"><div><h3 class="font-title text-title-md text-on-surface cursor-pointer">' + product.name + '</h3><p class="font-body text-body-md text-on-surface-variant">' + (product.subtitle || product.category) + '</p></div>' + getPriceMarkup(product) + '</header>' +
+      '<header class="flex items-start justify-between gap-gutter-sm pt-gutter-xs"><h3 class="font-title text-title-md text-on-surface cursor-pointer">' + product.name + '</h3>' + getPriceMarkup(product) + '</header>' +
       '<div class="flex items-center gap-gutter-xs" data-custom-size-group>' +
       PRODUCT_SIZES.map((size) => {
         const stock = getSizeStock(product.slug, size);
@@ -1441,6 +1474,16 @@ document.getElementById("admin-photo-url")?.addEventListener("input", (event) =>
   }
 });
 
+document.querySelectorAll("[data-description-format]").forEach((button) => {
+  button.addEventListener("mousedown", (event) => event.preventDefault());
+  button.addEventListener("click", () => {
+    const editor = document.getElementById("admin-description");
+    if (!editor) return;
+    editor.focus();
+    document.execCommand(button.dataset.descriptionFormat, false);
+  });
+});
+
 document.getElementById("admin-add-form")?.addEventListener("submit", (event) => {
   event.preventDefault();
   const name = document.getElementById("admin-name").value.trim();
@@ -1457,7 +1500,7 @@ document.getElementById("admin-add-form")?.addEventListener("submit", (event) =>
   };
   const stock = PRODUCT_SIZES.reduce((sum, size) => sum + sizeStock[size], 0);
   const urlPhoto = document.getElementById("admin-photo-url").value.trim();
-  const description = document.getElementById("admin-description").value.trim();
+  const description = getDescriptionHTML(document.getElementById("admin-description"));
   const img = selectedPhotoData || urlPhoto || "https://placehold.co/600x800/FFECEF/A12056?text=LD+Fitness";
   const slug = "produto-" + Date.now().toString(36);
 
@@ -1466,7 +1509,7 @@ document.getElementById("admin-add-form")?.addEventListener("submit", (event) =>
     name,
     category,
     audience,
-    subtitle: description || "Produto exclusivo da LD Fitness & Cheirosa",
+    subtitle: category,
     price,
     discountEnabled,
     discountPercent,
@@ -1474,7 +1517,7 @@ document.getElementById("admin-add-form")?.addEventListener("submit", (event) =>
     sizeStock,
     badge: "Novo",
     img,
-    desc: description || "Produto selecionado pela administração da loja."
+    desc: description
   };
 
   saveSupabaseProduct(product)
@@ -1484,6 +1527,7 @@ document.getElementById("admin-add-form")?.addEventListener("submit", (event) =>
       PRODUCTS[slug] = product;
       saveAdminCatalog();
       event.target.reset();
+      document.getElementById("admin-description").innerHTML = "";
       selectedPhotoData = "";
       document.getElementById("admin-photo-preview").classList.add("hidden");
       showSuccessModal(name + " foi publicado na vitrine e já está disponível para os clientes.");

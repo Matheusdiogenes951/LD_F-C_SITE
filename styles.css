@@ -202,6 +202,71 @@ button:disabled {
   font-size: 13px;
 }
 
+.description-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.description-toolbar button {
+  min-width: 40px;
+  min-height: 40px;
+  padding: 7px 10px;
+  border: 1px solid #DDBFC5;
+  border-radius: 8px;
+  background: #FFF8F8;
+  color: #574146;
+  font: inherit;
+}
+
+.description-toolbar button:hover,
+.description-toolbar button:focus-visible {
+  border-color: #C9A227;
+  color: #A12056;
+}
+
+.description-editor {
+  min-height: 120px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #DDBFC5;
+  border-radius: 10px;
+  background: #FFF8F8;
+  color: #21191D;
+  font: 400 14px/1.6 "Raleway", sans-serif;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.description-editor:focus {
+  outline: 2px solid #C9A227;
+  outline-offset: 1px;
+}
+
+.description-editor:empty::before {
+  content: attr(data-placeholder);
+  color: #8A7176;
+  pointer-events: none;
+}
+
+.product-description {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.product-description p {
+  margin: 0 0 0.75em;
+}
+
+.product-description ul,
+.product-description ol {
+  margin: 0.5em 0 0.75em;
+  padding-left: 1.5em;
+}
+
+.product-description ul { list-style: disc; }
+.product-description ol { list-style: decimal; }
+
 @media (max-width: 760px) {
   .mobile-main-nav {
     display: grid;
@@ -390,6 +455,23 @@ button:disabled {
 
   .admin-inventory-controls .grid-cols-4 {
     grid-column: 1 / -1;
+  }
+
+  .admin-inventory-card {
+    grid-template-columns: 56px minmax(0, 1fr);
+  }
+
+  .admin-inventory-card > img {
+    width: 56px;
+    height: 56px;
+  }
+
+  .admin-inventory-card > :last-child {
+    grid-column: 1 / -1;
+  }
+
+  .admin-inventory-controls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
