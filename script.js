@@ -660,6 +660,23 @@ document.querySelectorAll("[data-product-card]").forEach((card) => {
 let activeCategory = "Todos";
 let activeAudience = "Todos";
 
+const CLOTHING_CATEGORIES = new Set([
+  "Conjuntos", "Leggings", "Tops", "Tops & Blusas", "Macaquinhos",
+  "Blusas", "Shorts", "Regatas", "Meias"
+]);
+const ACCESSORY_CATEGORIES = new Set(["Bolsas", "Acessórios para cabeça"]);
+
+function normalizeCategory(category = "") {
+  return category === "Tops & Blusas" ? "Tops" : String(category).replace(" Fitness", "");
+}
+
+function getCategoryGroup(category = "") {
+  if (CLOTHING_CATEGORIES.has(category)) return "Roupas";
+  if (category === "Perfumes") return "Perfumes";
+  if (ACCESSORY_CATEGORIES.has(category)) return "Acessórios";
+  return "";
+}
+
 function applyFilter(category = activeCategory) {
   activeCategory = category;
   document.querySelectorAll(".filter-chip").forEach((chip) => {
@@ -671,7 +688,13 @@ function applyFilter(category = activeCategory) {
   });
 
   document.querySelectorAll("[data-product-card]").forEach((card) => {
-    const categoryMatches = category === "Todos" || card.dataset.category === category;
+    const cardCategory = normalizeCategory(card.dataset.category);
+    const categoryMatches = category === "Todos" ||
+      (category === "Roupas" || category === "Acessórios"
+        ? getCategoryGroup(card.dataset.category) === category
+        : category === "Perfumes"
+          ? getCategoryGroup(card.dataset.category) === "Perfumes"
+          : cardCategory === category);
     const audienceMatches = activeAudience === "Todos" || card.dataset.audience === activeAudience;
     card.hidden = !categoryMatches || !audienceMatches;
   });
@@ -689,7 +712,7 @@ function applyAudienceFilter(audience) {
   applyFilter(activeCategory);
 }
 
-document.querySelectorAll(".filter-chip").forEach((chip) => {
+document.querySelectorAll(".filter-chip, .filter-reset").forEach((chip) => {
   chip.addEventListener("click", () => applyFilter(chip.dataset.filter));
 });
 
@@ -697,11 +720,25 @@ document.querySelectorAll(".audience-filter-chip").forEach((chip) => {
   chip.addEventListener("click", () => applyAudienceFilter(chip.dataset.audienceFilter));
 });
 
-document.querySelectorAll("[data-category-jump]").forEach((button) => {
-  button.addEventListener("click", () => {
-    applyFilter(button.dataset.categoryJump);
-    document.getElementById("catalogo")?.scrollIntoView({ behavior: "smooth" });
-  });
+const filterToggle = document.getElementById("catalog-filter-toggle");
+const filterPanel = document.getElementById("catalog-filter-panel");
+const closeFilterPanel = () => {
+  if (!filterPanel || !filterToggle) return;
+  filterPanel.hidden = true;
+  filterToggle.setAttribute("aria-expanded", "false");
+};
+
+filterToggle?.addEventListener("click", () => {
+  if (!filterPanel) return;
+  filterPanel.hidden = !filterPanel.hidden;
+  filterToggle.setAttribute("aria-expanded", filterPanel.hidden ? "false" : "true");
+});
+document.getElementById("catalog-filter-close")?.addEventListener("click", closeFilterPanel);
+document.addEventListener("click", (event) => {
+  if (!event.target.closest(".catalog-filter-wrap")) closeFilterPanel();
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") closeFilterPanel();
 });
 
 // Tamanhos e adicao ao carrinho na pagina de produto
