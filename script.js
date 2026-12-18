@@ -671,9 +671,10 @@ function normalizeCategory(category = "") {
 }
 
 function getCategoryGroup(category = "") {
-  if (CLOTHING_CATEGORIES.has(category)) return "Roupas";
-  if (category === "Perfumes") return "Perfumes";
-  if (ACCESSORY_CATEGORIES.has(category)) return "Acessórios";
+  const normalized = normalizeCategory(category);
+  if (CLOTHING_CATEGORIES.has(normalized)) return "Roupas";
+  if (normalized === "Perfumes") return "Perfumes";
+  if (ACCESSORY_CATEGORIES.has(normalized)) return "Acessórios";
   return "";
 }
 
@@ -682,9 +683,7 @@ function applyFilter(category = activeCategory) {
   document.querySelectorAll(".filter-chip").forEach((chip) => {
     const active = chip.dataset.filter === category;
     chip.setAttribute("aria-pressed", active ? "true" : "false");
-    chip.className = active
-      ? "filter-chip inline-flex items-center gap-gutter-xs px-gutter-md py-2 rounded-full bg-primary text-on-primary font-label text-label-sm transition-colors duration-state-change ease-state-change"
-      : "filter-chip inline-flex items-center gap-gutter-xs px-gutter-md py-2 rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface-variant font-label text-label-sm transition-colors duration-state-change ease-state-change hover:border-gold-accent hover:text-primary";
+    chip.classList.toggle("is-active", active);
   });
 
   document.querySelectorAll("[data-product-card]").forEach((card) => {
@@ -705,14 +704,12 @@ function applyAudienceFilter(audience) {
   document.querySelectorAll(".audience-filter-chip").forEach((chip) => {
     const active = chip.dataset.audienceFilter === audience;
     chip.setAttribute("aria-pressed", active ? "true" : "false");
-    chip.className = active
-      ? "audience-filter-chip inline-flex items-center px-gutter-md py-2 rounded-full bg-primary text-on-primary font-label text-label-sm"
-      : "audience-filter-chip inline-flex items-center px-gutter-md py-2 rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface-variant font-label text-label-sm";
+    chip.classList.toggle("is-active", active);
   });
   applyFilter(activeCategory);
 }
 
-document.querySelectorAll(".filter-chip, .filter-reset").forEach((chip) => {
+document.querySelectorAll(".filter-chip").forEach((chip) => {
   chip.addEventListener("click", () => applyFilter(chip.dataset.filter));
 });
 
@@ -1479,7 +1476,8 @@ function updateFilterCount() {
   const countChip = document.querySelector('[data-filter="Todos"]');
   if (!countChip) return;
   const activeCount = Object.keys(PRODUCTS).filter((slug) => !adminCatalog.inventory[slug]?.removed).length;
-  countChip.querySelector("span").textContent = "Todos (" + activeCount + ")";
+  const label = countChip.querySelector("span");
+  if (label) label.textContent = "Ver todos os produtos (" + activeCount + ")";
   const emptyMessage = document.getElementById("catalog-empty");
   if (emptyMessage) emptyMessage.hidden = activeCount > 0;
 }
@@ -1834,6 +1832,7 @@ window.addEventListener("keydown", (event) => {
 
 // Inicializacao da aplicacao
 updateBagCount();
+applyAudienceFilter("Todos");
 applyCatalogToVitrine();
 renderAdmin();
 loadSupabaseProducts().then(routeFromHash);

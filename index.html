@@ -56,7 +56,6 @@
         </button>
         <nav aria-label="Navegação principal" class="hidden md:flex items-center gap-gutter-xl">
           <button type="button" data-route="home" class="font-label text-label-lg text-on-surface hover:text-primary">Início</button>
-          <button type="button" data-scroll="categorias" class="font-label text-label-lg text-on-surface-variant hover:text-primary">Coleções</button>
           <button type="button" data-scroll="catalogo" class="font-label text-label-lg text-on-surface-variant hover:text-primary">Catálogo</button>
           <button type="button" data-scroll="sobre" class="font-label text-label-lg text-on-surface-variant hover:text-primary">Sobre a Loja</button>
         </nav>
@@ -68,8 +67,8 @@
     </header>
     <nav id="mobile-main-nav" aria-label="Navegação móvel" class="mobile-main-nav md:hidden">
       <button type="button" data-route="home">Início</button>
-      <button type="button" data-scroll="categorias">Coleções</button>
-      <button type="button" data-scroll="catalogo">Catálogo</button>
+      <button type="button" data-scroll="catalogo">Produtos</button>
+      <button type="button" data-route="cart">Sacola</button>
       <button type="button" data-scroll="sobre">Sobre</button>
     </nav>
 
@@ -220,6 +219,9 @@
                 <button id="catalog-filter-close" type="button" class="filter-close" aria-label="Fechar filtros">×</button>
               </div>
               <div class="filter-category-group">
+                <button type="button" data-filter="Todos" class="filter-chip filter-reset is-active" aria-pressed="true"><span>Ver todos os produtos (0)</span></button>
+              </div>
+              <div class="filter-category-group">
                 <button type="button" data-filter="Roupas" class="filter-chip filter-main-chip">Roupas</button>
                 <div class="filter-subcategories" role="group" aria-label="Subcategorias de roupas">
                   <button type="button" data-filter="Conjuntos" class="filter-chip">Conjuntos</button>
@@ -247,7 +249,6 @@
                 <button type="button" data-audience-filter="Feminino" class="audience-filter-chip">Feminino</button>
                 <button type="button" data-audience-filter="Masculino" class="audience-filter-chip">Masculino</button>
               </div>
-              <button type="button" data-filter="Todos" class="filter-reset">Ver todos os produtos</button>
             </div>
           </div>
         </div>
