@@ -135,7 +135,7 @@
       </section>
 
       <!-- Categorias em Destaque -->
-      <section id="categorias" class="bg-surface-container-low border-b border-outline-variant">
+      <section id="categorias" hidden class="bg-surface-container-low border-b border-outline-variant">
         <div class="max-w-7xl mx-auto px-gutter-md md:px-page-margin py-gutter-xl grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-md items-stretch">
           <button type="button" data-category-jump="Conjuntos" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="text-left h-full bg-surface-container-lowest rounded-lg border border-outline-variant p-gutter-lg flex flex-col justify-between gap-gutter-sm transition-colors duration-state-change ease-state-change hover:border-gold-accent hover:bg-surface-container-low">
             <div class="flex items-center justify-between">
@@ -206,37 +206,49 @@
               Vitrine Exclusiva
             </span>
             <h2 class="font-headline text-headline-lg-mobile md:text-headline-lg text-on-surface" data-design-text-token="headline-lg">
-              Roupas de Academia
+              Catálogo da loja
             </h2>
           </div>
 
-          <!-- Filtros de Categoria -->
-          <div class="flex flex-col items-start md:items-end gap-gutter-sm">
-          <div class="flex flex-wrap items-center gap-gutter-sm" role="group" aria-label="Filtrar moda masculina ou feminina">
-            <button type="button" data-audience-filter="Todos" aria-pressed="true" class="audience-filter-chip inline-flex items-center px-gutter-md py-2 rounded-full bg-primary text-on-primary font-label text-label-sm">Todos</button>
-            <button type="button" data-audience-filter="Feminino" aria-pressed="false" class="audience-filter-chip inline-flex items-center px-gutter-md py-2 rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface-variant font-label text-label-sm">Feminino</button>
-            <button type="button" data-audience-filter="Masculino" aria-pressed="false" class="audience-filter-chip inline-flex items-center px-gutter-md py-2 rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface-variant font-label text-label-sm">Masculino</button>
-          </div>
-          <div class="flex flex-wrap items-center gap-gutter-sm" role="group" aria-label="Filtrar produtos por categoria">
-            <button type="button" data-filter="Todos" data-component-id="chip-filter-active" data-component-type="chip" data-component-variant="filter" aria-pressed="true" class="filter-chip inline-flex items-center gap-gutter-xs px-gutter-md py-2 rounded-full bg-primary text-on-primary font-label text-label-sm transition-colors duration-state-change ease-state-change">
-              <span data-design-text-token="label-sm">Todos (0)</span>
+          <div class="catalog-filter-wrap">
+            <button id="catalog-filter-toggle" type="button" aria-expanded="false" aria-controls="catalog-filter-panel" class="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-2.5 rounded-full bg-primary text-on-primary font-label text-label-sm hover:bg-primary-container">
+              <span class="material-symbols-outlined" aria-hidden="true">tune</span><span>Filtros</span>
             </button>
-            <button type="button" data-filter="Conjuntos" data-component-id="chip-filter" data-component-type="chip" data-component-variant="filter" aria-pressed="false" class="filter-chip inline-flex items-center gap-gutter-xs px-gutter-md py-2 rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface-variant font-label text-label-sm transition-colors duration-state-change ease-state-change hover:border-gold-accent hover:text-primary">
-              <span data-design-text-token="label-sm">Conjuntos</span>
-            </button>
-            <button type="button" data-filter="Leggings" data-component-id="chip-filter" data-component-type="chip" data-component-variant="filter" aria-pressed="false" class="filter-chip inline-flex items-center gap-gutter-xs px-gutter-md py-2 rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface-variant font-label text-label-sm transition-colors duration-state-change ease-state-change hover:border-gold-accent hover:text-primary">
-              <span data-design-text-token="label-sm">Leggings</span>
-            </button>
-            <button type="button" data-filter="Tops" data-component-id="chip-filter" data-component-type="chip" data-component-variant="filter" aria-pressed="false" class="filter-chip inline-flex items-center gap-gutter-xs px-gutter-md py-2 rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface-variant font-label text-label-sm transition-colors duration-state-change ease-state-change hover:border-gold-accent hover:text-primary">
-              <span data-design-text-token="label-sm">Tops</span>
-            </button>
-            <button type="button" data-filter="Macaquinhos" data-component-id="chip-filter" data-component-type="chip" data-component-variant="filter" aria-pressed="false" class="filter-chip inline-flex items-center gap-gutter-xs px-gutter-md py-2 rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface-variant font-label text-label-sm transition-colors duration-state-change ease-state-change hover:border-gold-accent hover:text-primary">
-              <span data-design-text-token="label-sm">Macaquinhos</span>
-            </button>
-            <button type="button" data-filter="Blusas" aria-pressed="false" class="filter-chip inline-flex items-center px-gutter-md py-2 rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface-variant font-label text-label-sm">Blusas</button>
-            <button type="button" data-filter="Shorts" aria-pressed="false" class="filter-chip inline-flex items-center px-gutter-md py-2 rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface-variant font-label text-label-sm">Shorts</button>
-            <button type="button" data-filter="Regatas" aria-pressed="false" class="filter-chip inline-flex items-center px-gutter-md py-2 rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface-variant font-label text-label-sm">Regatas</button>
-          </div>
+            <div id="catalog-filter-panel" class="catalog-filter-panel" hidden>
+              <div class="flex items-center justify-between gap-gutter-md">
+                <h3 class="font-title text-title-md">Categorias</h3>
+                <button id="catalog-filter-close" type="button" class="filter-close" aria-label="Fechar filtros">×</button>
+              </div>
+              <div class="filter-category-group">
+                <button type="button" data-filter="Roupas" class="filter-chip filter-main-chip">Roupas</button>
+                <div class="filter-subcategories" role="group" aria-label="Subcategorias de roupas">
+                  <button type="button" data-filter="Conjuntos" class="filter-chip">Conjuntos</button>
+                  <button type="button" data-filter="Leggings" class="filter-chip">Leggings</button>
+                  <button type="button" data-filter="Tops" class="filter-chip">Tops</button>
+                  <button type="button" data-filter="Macaquinhos" class="filter-chip">Macaquinhos</button>
+                  <button type="button" data-filter="Blusas" class="filter-chip">Blusas</button>
+                  <button type="button" data-filter="Shorts" class="filter-chip">Shorts</button>
+                  <button type="button" data-filter="Regatas" class="filter-chip">Regatas</button>
+                  <button type="button" data-filter="Meias" class="filter-chip">Meias</button>
+                </div>
+              </div>
+              <button type="button" data-filter="Perfumes" class="filter-chip filter-main-chip">Perfumes</button>
+              <div class="filter-category-group">
+                <button type="button" data-filter="Acessórios" class="filter-chip filter-main-chip">Acessórios</button>
+                <div class="filter-subcategories" role="group" aria-label="Subcategorias de acessórios">
+                  <button type="button" data-filter="Bolsas" class="filter-chip">Bolsas</button>
+                  <button type="button" data-filter="Acessórios para cabeça" class="filter-chip">Acessórios para cabeça</button>
+                </div>
+              </div>
+              <div class="filter-divider"></div>
+              <p class="font-label text-label-sm">Público</p>
+              <div class="filter-subcategories" role="group" aria-label="Filtrar pelo público">
+                <button type="button" data-audience-filter="Todos" class="audience-filter-chip">Todos</button>
+                <button type="button" data-audience-filter="Feminino" class="audience-filter-chip">Feminino</button>
+                <button type="button" data-audience-filter="Masculino" class="audience-filter-chip">Masculino</button>
+              </div>
+              <button type="button" data-filter="Todos" class="filter-reset">Ver todos os produtos</button>
+            </div>
           </div>
         </div>
 
@@ -590,13 +602,21 @@
                 <label class="admin-field">Nome do produto<input id="admin-name" required type="text" placeholder="Ex: Conjunto Legging"></label>
                 <label class="admin-field">Categoria
                   <select id="admin-category" required>
-                    <option value="Conjuntos">Conjuntos</option>
-                    <option value="Leggings">Leggings</option>
-                    <option value="Tops">Tops</option>
-                    <option value="Macaquinhos">Macaquinhos</option>
-                    <option value="Blusas">Blusas</option>
-                    <option value="Shorts">Shorts</option>
-                    <option value="Regatas">Regatas</option>
+                    <optgroup label="Roupas">
+                      <option value="Conjuntos">Conjuntos</option>
+                      <option value="Leggings">Leggings</option>
+                      <option value="Tops">Tops</option>
+                      <option value="Macaquinhos">Macaquinhos</option>
+                      <option value="Blusas">Blusas</option>
+                      <option value="Shorts">Shorts</option>
+                      <option value="Regatas">Regatas</option>
+                      <option value="Meias">Meias</option>
+                    </optgroup>
+                    <option value="Perfumes">Perfumes</option>
+                    <optgroup label="Acessórios">
+                      <option value="Bolsas">Bolsas</option>
+                      <option value="Acessórios para cabeça">Acessórios para cabeça</option>
+                    </optgroup>
                   </select>
                 </label>
                 <label class="admin-field">Público
