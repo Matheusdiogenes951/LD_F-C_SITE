@@ -2,7 +2,6 @@ const SUPABASE_URL = "https://tuyybzyeuwterpdxlieq.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_lkpdaeB0f_ndbhb_xye6Eg_EZBnQj6K";
 const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 const PRODUCT_SIZES = ["P", "M", "G", "GG"];
-const PRODUCT_IMAGE_PLACEHOLDER = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800"><rect width="600" height="800" fill="#FFECEF"/><text x="50%" y="50%" fill="#A12056" font-family="sans-serif" font-size="48" text-anchor="middle">LD Fitness</text></svg>');
 let homeLookConfig = { slug: "", name: "", image: "" };
 let homeLookUploadedImage = "";
 const ADMIN_EMAILS = [
@@ -152,118 +151,6 @@ window.addEventListener("popstate", routeFromHash);
 
 // Produtos carregados do cadastro administrativo.
 const PRODUCTS = {};
-const productImageRequests = new Map();
-let productImageFlushScheduled = false;
-const productImageObserver = "IntersectionObserver" in window
-  ? new IntersectionObserver((entries) => {
-      entries.forEach((entry) => {
-        if (!entry.isIntersecting) return;
-        productImageObserver.unobserve(entry.target);
-        requestProductImage(entry.target.dataset.productImageSlug);
-      });
-    }, { rootMargin: "300px 0px" })
-  : null;
-
-function requestProductImage(slug) {
-  const product = PRODUCTS[slug];
-  if (!product) return Promise.resolve(PRODUCT_IMAGE_PLACEHOLDER);
-  if (product.img) return Promise.resolve(product.img);
-  if (productImageRequests.has(slug)) return productImageRequests.get(slug).promise;
-
-  let resolveRequest;
-  const promise = new Promise((resolve) => { resolveRequest = resolve; });
-  productImageRequests.set(slug, { promise, resolve: resolveRequest });
-  if (!productImageFlushScheduled) {
-    productImageFlushScheduled = true;
-    queueMicrotask(flushProductImageRequests);
-  }
-  return promise;
-}
-
-async function flushProductImageRequests() {
-  const slugs = [...productImageRequests.keys()];
-  productImageFlushScheduled = false;
-  if (!slugs.length) return;
-
-  let data = [];
-  let error = null;
-  try {
-    ({ data, error } = await supabaseClient
-      .from("products")
-      .select("slug,image_url")
-      .in("slug", slugs));
-  } catch (requestError) {
-    error = requestError;
-  }
-  const images = new Map((data || []).map((row) => [row.slug, row.image_url || ""]));
-
-  slugs.forEach((slug) => {
-    const request = productImageRequests.get(slug);
-    const product = PRODUCTS[slug];
-    if (!request) return;
-    const image = !error && images.get(slug) ? images.get(slug) : PRODUCT_IMAGE_PLACEHOLDER;
-    if (product) product.img = image;
-    document.querySelectorAll("[data-product-image-slug]").forEach((element) => {
-      if (element.dataset.productImageSlug !== slug) return;
-      element.src = image;
-      element.alt = product?.name || "Imagem do produto";
-    });
-    document.querySelectorAll("[data-admin-slug]").forEach((card) => {
-      if (card.dataset.adminSlug !== slug) return;
-      const imageInput = card.querySelector("[data-edit-photo]");
-      if (imageInput && !imageInput.value) imageInput.value = image;
-    });
-    if (homeLookConfig.slug === slug) {
-      const homeImage = document.getElementById("home-look-image");
-      if (homeImage) homeImage.src = image;
-    }
-    request.resolve(image);
-    productImageRequests.delete(slug);
-  });
-}
-
-function prepareProductImage(image, product) {
-  image.dataset.productImageSlug = product.slug;
-  image.loading = "lazy";
-  image.decoding = "async";
-  image.src = product.img || PRODUCT_IMAGE_PLACEHOLDER;
-  image.alt = product.name;
-  if (!product.img) {
-    if (productImageObserver) productImageObserver.observe(image);
-    else requestProductImage(product.slug);
-  }
-}
-
-async function imageFileToDataURL(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(reader.error || new Error("Não foi possível ler a imagem."));
-    reader.readAsDataURL(file);
-  });
-}
-
-async function compressImageFile(file) {
-  if (!window.createImageBitmap || !file.type.startsWith("image/")) {
-    return imageFileToDataURL(file);
-  }
-
-  try {
-    const bitmap = await createImageBitmap(file);
-    const scale = Math.min(1, 1200 / Math.max(bitmap.width, bitmap.height));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.round(bitmap.width * scale);
-    canvas.height = Math.round(bitmap.height * scale);
-    const context = canvas.getContext("2d");
-    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    bitmap.close();
-    const compressed = await new Promise((resolve) => canvas.toBlob(resolve, "image/webp", 0.8));
-    if (!compressed || compressed.size >= file.size) return imageFileToDataURL(file);
-    return imageFileToDataURL(compressed);
-  } catch {
-    return imageFileToDataURL(file);
-  }
-}
 const LEGACY_SAMPLE_PRODUCT_SLUGS = new Set([
   "conjunto-aurora",
   "macaquinho-perola",
@@ -285,17 +172,10 @@ function getDefaultInventory() {
 function loadAdminCatalog() {
   try {
     const stored = JSON.parse(localStorage.getItem(ADMIN_STORAGE_KEY));
-    const custom = (stored?.custom || []).map((product) => ({
-      ...product,
-      img: product.img?.startsWith("data:") ? "" : (product.img || "")
-    }));
-    if (custom.some((product, index) => product.img !== stored?.custom?.[index]?.img)) {
-      localStorage.setItem(ADMIN_STORAGE_KEY, JSON.stringify({ ...stored, custom }));
-    }
     return {
       inventory: { ...getDefaultInventory(), ...(stored?.inventory || {}) },
       overrides: stored?.overrides || {},
-      custom,
+      custom: stored?.custom || [],
       deleted: stored?.deleted || []
     };
   } catch {
@@ -322,14 +202,7 @@ Object.entries(adminCatalog.overrides).forEach(([slug, changes]) => {
 });
 
 function saveAdminCatalog() {
-  const compactCatalog = {
-    ...adminCatalog,
-    custom: adminCatalog.custom.map((product) => ({
-      ...product,
-      img: product.img?.startsWith("data:") ? "" : (product.img || "")
-    }))
-  };
-  localStorage.setItem(ADMIN_STORAGE_KEY, JSON.stringify(compactCatalog));
+  localStorage.setItem(ADMIN_STORAGE_KEY, JSON.stringify(adminCatalog));
   syncCustomProducts();
   Object.entries(adminCatalog.overrides).forEach(([slug, changes]) => {
     if (PRODUCTS[slug]) Object.assign(PRODUCTS[slug], changes);
@@ -342,7 +215,7 @@ function saveAdminCatalog() {
 async function loadSupabaseProducts() {
   const { data, error } = await supabaseClient
     .from("products")
-    .select("slug,name,category,audience,subtitle,price,badge,description,discount_enabled,discount_percent,size_stock,stock,active,created_at")
+    .select("*")
     .order("created_at", { ascending: false });
 
   if (error) {
@@ -350,7 +223,6 @@ async function loadSupabaseProducts() {
     return;
   }
 
-  const cachedImages = new Map(Object.entries(PRODUCTS).map(([slug, product]) => [slug, product.img || ""]));
   adminCatalog = { inventory: {}, overrides: {}, custom: [], deleted: [] };
 
   // O painel administrativo deve representar exatamente o banco:
@@ -369,7 +241,7 @@ async function loadSupabaseProducts() {
       subtitle: row.subtitle || row.category,
       price: Number(row.price),
       badge: row.badge || "Novo",
-      img: cachedImages.get(row.slug) || "",
+      img: row.image_url || "https://placehold.co/600x800/FFECEF/A12056?text=LD+Fitness",
       desc: row.description || "",
       discountEnabled: row.discount_enabled === true,
       discountPercent: Number(row.discount_percent || 0),
@@ -454,13 +326,8 @@ function applyHomeLookConfig() {
   if (nameElement) nameElement.textContent = name;
   if (imageElement) {
     if (image) imageElement.src = image;
-    else imageElement.src = PRODUCT_IMAGE_PLACEHOLDER;
+    else imageElement.removeAttribute("src");
     imageElement.alt = name;
-    if (product && !image) {
-      requestProductImage(product.slug).then((src) => {
-        if (homeLookConfig.slug === product.slug) imageElement.src = src;
-      });
-    }
   }
   if (priceElement && product) {
     const percent = getDiscountPercent(product);
@@ -605,7 +472,7 @@ function renderProduct(slug) {
   selectedDetailSize = PRODUCT_SIZES.find((size) => getSizeStock(currentProductSlug, size) > 0) || "P";
 
   const elements = {
-    "detail-img": product.img || PRODUCT_IMAGE_PLACEHOLDER,
+    "detail-img": product.img,
     "detail-category": product.category,
     "detail-name": product.name,
     "detail-price": formatBRL(getFinalPrice(product)),
@@ -623,14 +490,6 @@ function renderProduct(slug) {
       element.textContent = value;
     }
   });
-  if (!product.img) {
-    requestProductImage(product.slug).then((src) => {
-      if (currentProductSlug === product.slug) {
-        const image = document.getElementById("detail-img");
-        if (image) image.src = src;
-      }
-    });
-  }
 
   const description = document.getElementById("detail-desc");
   if (description) {
@@ -714,7 +573,7 @@ function addProductToCart(slug, size, fallback = {}) {
     name: product.name,
     price: getFinalPrice(product),
     size,
-    img: product.img || fallback.img || PRODUCT_IMAGE_PLACEHOLDER,
+    img: product.img || fallback.img || "",
     qty: 1
   });
   saveCart(cart);
@@ -902,7 +761,7 @@ document.getElementById("detail-add-btn")?.addEventListener("click", () => {
   const product = PRODUCTS[currentProductSlug];
   if (getSizeStock(currentProductSlug, selectedDetailSize) <= 0) return;
   const cart = getCart();
-  cart.push({ slug: currentProductSlug, name: product.name, price: getFinalPrice(product), size: selectedDetailSize, img: product.img || PRODUCT_IMAGE_PLACEHOLDER, qty: 1 });
+  cart.push({ slug: currentProductSlug, name: product.name, price: getFinalPrice(product), size: selectedDetailSize, img: product.img, qty: 1 });
   saveCart(cart);
   updateBagCount();
   navigate("cart");
@@ -1544,7 +1403,8 @@ function applyCatalogToVitrine() {
     const addButton = card.querySelector("[data-add-bag]");
 
     if (image) {
-      prepareProductImage(image, product);
+      image.src = product.img;
+      image.alt = product.name;
     }
     if (title) title.textContent = product.name;
     if (price) price.innerHTML = getPriceMarkup(product).replace("font-mono text-mono-sm text-primary whitespace-nowrap", "font-mono text-mono-sm text-primary tabular-nums whitespace-nowrap");
@@ -1574,7 +1434,7 @@ function applyCatalogToVitrine() {
     card.dataset.audience = product.audience || "Feminino";
     card.innerHTML =
       '<div class="flex flex-col gap-gutter-sm">' +
-      '<div class="relative aspect-[3/4] rounded-md bg-pink-soft overflow-hidden"><img src="' + (product.img || PRODUCT_IMAGE_PLACEHOLDER) + '" alt="' + product.name + '" loading="lazy" decoding="async" class="w-full h-full object-cover"><span class="absolute top-3 left-3 px-gutter-sm py-1 rounded-full bg-pink-soft border border-gold-accent text-secondary font-label text-label-sm">Novo</span></div>' +
+      '<div class="relative aspect-[3/4] rounded-md bg-pink-soft overflow-hidden"><img src="' + product.img + '" alt="' + product.name + '" class="w-full h-full object-cover"><span class="absolute top-3 left-3 px-gutter-sm py-1 rounded-full bg-pink-soft border border-gold-accent text-secondary font-label text-label-sm">Novo</span></div>' +
       '<header class="flex items-start justify-between gap-gutter-sm pt-gutter-xs"><h3 class="font-title text-title-md text-on-surface cursor-pointer">' + product.name + '</h3>' + getPriceMarkup(product) + '</header>' +
       '<div class="flex items-center gap-gutter-xs" data-custom-size-group>' +
       PRODUCT_SIZES.map((size) => {
@@ -1585,9 +1445,6 @@ function applyCatalogToVitrine() {
       '<div class="font-body text-body-md text-on-surface-variant">Estoque: ' + stock + '</div></div>' +
       '<footer><button type="button" data-custom-add class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-2.5 rounded-full bg-primary text-on-primary font-label text-label-lg hover:bg-primary-container"' + (stock <= 0 ? " disabled" : "") + '><span class="material-symbols-outlined text-[18px]">shopping_bag</span><span>' + (stock <= 0 ? "Sem estoque" : "Adicionar à sacola") + '</span></button></footer>';
     grid.appendChild(card);
-
-    const productImage = card.querySelector("img");
-    if (productImage) prepareProductImage(productImage, product);
 
     card.querySelector("h3")?.addEventListener("click", () => navigate("product", { slug: product.slug }));
     card.querySelector("img")?.closest(".relative")?.addEventListener("click", (event) => {
@@ -1628,13 +1485,17 @@ function updateFilterCount() {
 let selectedPhotoData = "";
 
 // Painel: formulario de novo produto
-document.getElementById("admin-photo-file")?.addEventListener("change", async (event) => {
+document.getElementById("admin-photo-file")?.addEventListener("change", (event) => {
   const file = event.target.files?.[0];
   if (!file) return;
-  selectedPhotoData = await compressImageFile(file);
-  const preview = document.getElementById("admin-photo-preview");
-  preview.style.backgroundImage = "url('" + selectedPhotoData + "')";
-  preview.classList.remove("hidden");
+  const reader = new FileReader();
+  reader.onload = () => {
+    selectedPhotoData = String(reader.result);
+    const preview = document.getElementById("admin-photo-preview");
+    preview.style.backgroundImage = "url('" + selectedPhotoData + "')";
+    preview.classList.remove("hidden");
+  };
+  reader.readAsDataURL(file);
 });
 
 document.getElementById("admin-photo-url")?.addEventListener("input", (event) => {
@@ -1741,7 +1602,7 @@ function renderAdmin() {
     const sizeStock = normalizeSizeStock(state.sizeStock, state.stock);
     return (
       '<article class="admin-inventory-card" data-admin-slug="' + product.slug + '">' +
-      '<img src="' + (product.img || PRODUCT_IMAGE_PLACEHOLDER) + '" alt="' + product.name + '" loading="lazy" decoding="async">' +
+      '<img src="' + product.img + '" alt="' + product.name + '">' +
       '<div><strong class="font-title text-title-md text-on-surface">' + product.name + '</strong>' +
       '<p class="font-body text-body-md text-on-surface-variant">' + product.category + '</p>' +
       '<div class="admin-inventory-controls">' +
@@ -1752,7 +1613,7 @@ function renderAdmin() {
       '<div class="grid grid-cols-4 gap-gutter-xs">' +
       PRODUCT_SIZES.map((size) => '<label class="admin-field">' + size + '<input data-edit-stock-' + size.toLowerCase() + ' aria-label="Estoque ' + size + '" type="number" min="0" step="1" value="' + sizeStock[size] + '"></label>').join("") +
       '</div>' +
-      '<input data-edit-photo aria-label="URL da foto" value="' + (product.img || "").replace(/"/g, "&quot;") + '">' +
+      '<input data-edit-photo aria-label="URL da foto" value="' + product.img.replace(/"/g, "&quot;") + '">' +
       '<select data-edit-audience aria-label="Público"><option value="Feminino"' + ((product.audience || "Feminino") === "Feminino" ? " selected" : "") + '>Feminino</option><option value="Masculino"' + ((product.audience || "Feminino") === "Masculino" ? " selected" : "") + '>Masculino</option></select>' +
       '</div></div>' +
       '<div class="flex flex-col sm:flex-row lg:flex-col gap-gutter-xs">' +
@@ -1761,12 +1622,6 @@ function renderAdmin() {
       '</div></article>'
     );
   }).join("");
-
-  inventory.querySelectorAll("[data-admin-slug]").forEach((card) => {
-    const product = allProducts.find((item) => item.slug === card.dataset.adminSlug);
-    const image = card.querySelector("img");
-    if (product && image) prepareProductImage(image, product);
-  });
 
   const activeCount = allProducts.filter((product) => !adminCatalog.inventory[product.slug]?.removed).length;
   const stockCount = allProducts.reduce((sum, product) => sum + (adminCatalog.inventory[product.slug]?.removed ? 0 : Number(adminCatalog.inventory[product.slug]?.stock || 0)), 0);
@@ -1941,15 +1796,19 @@ document.getElementById("admin-home-look-image")?.addEventListener("input", (eve
   }
 });
 
-document.getElementById("admin-home-look-file")?.addEventListener("change", async (event) => {
+document.getElementById("admin-home-look-file")?.addEventListener("change", (event) => {
   const file = event.target.files?.[0];
   if (!file) return;
-  homeLookUploadedImage = await compressImageFile(file);
-  const preview = document.getElementById("admin-home-look-preview");
-  if (preview) {
-    preview.style.backgroundImage = "url('" + homeLookUploadedImage + "')";
-    preview.classList.remove("hidden");
-  }
+  const reader = new FileReader();
+  reader.onload = () => {
+    homeLookUploadedImage = String(reader.result);
+    const preview = document.getElementById("admin-home-look-preview");
+    if (preview) {
+      preview.style.backgroundImage = "url('" + homeLookUploadedImage + "')";
+      preview.classList.remove("hidden");
+    }
+  };
+  reader.readAsDataURL(file);
 });
 
 // Fecha o modal sem sair da pagina que estava aberta
